@@ -18,10 +18,10 @@ everything still works: the app shows a notice and falls back to the offline key
 only used when the app runs on your own computer; the deployed site never calls it (see "Where Claude
 runs"). three.js loads from jsDelivr, so the browser needs internet access.
 
-The app has three modes, switched at the top of the landing page:
+On the deployed site only the Study session exists (see "Study session mode"). When you run the app
+yourself it has three modes, switched at the top of the start page:
 
-- **Demo** (`/`): the nine ready-made palaces (see below). Open to everyone: no sign-in, no Claude, no
-  cost.
+- **Demo** (`/`): the nine ready-made palaces (see below). No sign-in, no Claude, no cost.
 - **Explore** (`/?explore`): the full app. Any Wikipedia article, with Claude suggesting the setting and
   objects. Only on your own computer (`npm run dev`); the deployed site has no Explore tab.
 - **Study session** (`/?study`): the timed version for the user study. Sign-in with name, email and age,
@@ -100,24 +100,41 @@ To remove an article, delete its file and run `npm run build-palace -- --index`.
 
 ## Study session mode (`/?study`)
 
-This follows the teammate's *User Study Design*. What a participant goes through:
+**How the study is run now.** The research team assigns people to the two groups by hand and sends each
+group its own Qualtrics survey. The survey holds all the questions (familiarity, memory quiz, follow-up,
+and the retake two days later). The standard-article group reads inside its survey. The Mind Palace group's
+survey sends them to this site for the reading, and the site sends them back to the survey afterwards.
 
-1. **Sign-in:** name, email and age, all required.
-2. **Walkthrough:** a short how-it-works for their condition (4 cards for the palace, 3 for the article).
+So the site is set up for one thing: **the Mind Palace reading session.** In `data/study.json`:
+
+- `"conditions": ["palace"]`: everyone who signs in gets the Mind Palace.
+- `"quiz": false`: the site asks no questions.
+- `"afterReadingUrl"`: the Mind Palace group's survey, for the button on the closed screen.
+
+And **the deployed site is the study only**: every address opens the study sign-in, and there is no start
+page, Demo or Explore (they are still there when you run the app yourself).
+
+What a participant goes through:
+
+1. **Sign-in:** name, email and age, all required. The page asks for the same email address as in the
+   survey, because that is how a session here is matched to the survey answers.
+2. **Instructions:** two cards on what a mind palace is (a part of the text → an object you choose → a
+   stop in the room), then a **practice round**: a two-stop text about pencils (`data/practice.json`, not
+   from the study) in the real room. A small card in the corner asks them to read, point at a floating
+   object, place one, do the second stop, and click an object to reread, and moves on by itself when they
+   have done each thing. It is not timed and nothing in it is recorded. They can skip it or repeat it.
 3. **Timed reading:** the countdown (15 min, from `data/study.json`) starts when they press *Start
    reading*, before any object is placed, so building the palace counts as reading time. It shows in the
    top bar and turns red in the last minute.
-4. **Reading closes:** when time runs out, or they press *I'm done*, the room or article is taken off
-   the page and stays closed.
-5. **Memory quiz:** the 8 questions from the study design, on one page, with their own countdown
-   (10 min, `quizMinutes` in `data/study.json`; 0 = no limit). The timer starts when they press *Start the
-   quiz*. Answers are saved as they type; when the time is up, what is written is handed in.
-6. **Closed:** a thank-you screen that says when the follow-up quiz opens.
-7. **Two days later, the retake:** the participant opens the same link (and signs in with the same email
-   address if the browser no longer remembers them) and gets the same 8 questions again, with the same time
-   limit. The article stays closed: this round measures what is still remembered. It opens
-   `retakeAfterHours` (48) after the first quiz was handed in; before that the link shows the opening time.
-   Needs the database; leave `retakeAfterHours` out of `data/study.json` to run the retake outside the app.
+4. **Closed:** when time runs out, or they press *I'm done*, the room is taken off the page and stays
+   closed. The screen tells them to go back to the survey, with an *Open the survey* button in case they
+   lost it.
+
+**The earlier design is still in the code** and comes back with two settings: `"conditions": ["palace",
+"article"]` makes the site assign people itself, balanced between the Mind Palace and a plain article page
+with highlighting; `"quiz": true` puts the memory quiz (`lib/study-quiz.js`, with `quizMinutes` and
+`retakeAfterHours`) on the site after the reading. The notes below about the quiz, the retake and the
+article page apply only then.
 
 ### With a database (participants on their own computers)
 
@@ -205,9 +222,9 @@ only used where you run the app yourself:
 
 - **On your own computer** (`npm run dev` with `ANTHROPIC_API_KEY` in `.env`): Explore mode asks Claude
   for the setting and objects of any article. Without a key it matches them by keywords instead.
-- **On the deployed site**: Claude is switched off, whether or not a key is set there. `api/suggest.js`
-  refuses every request when it runs on Vercel, the Explore tab is hidden, and `/?explore` shows the Demo.
-  The Demo and the study only use palaces that were built ahead of time, so nothing is missing.
+- **On the deployed site**: Claude is switched off, whether or not a key is set there: `api/suggest.js`
+  refuses every request when it runs on Vercel. The deployed site is the study only, which uses a palace
+  that was built ahead of time, so nothing is missing.
 
 To add a ready-made article, build it locally with `npm run build-palace` and push the new file.
 

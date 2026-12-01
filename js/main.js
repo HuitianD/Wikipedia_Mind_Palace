@@ -2,7 +2,7 @@ import { Room } from './room.js';
 import { parseTitle, searchTitles, fetchArticle, chunkArticle } from './wiki.js';
 import { THEMES, pickTheme, suggestObjects, explain } from './mapper.js';
 import { OBJECTS, OBJECT_BY_ID } from './catalog.js';
-import { study, bootStudy, log as studyLog, saveStudy, finishEarly, leaveStudy } from './study.js';
+import { study, bootStudy, log as studyLog, saveStudy, finishEarly, leaveStudy, notice as studyNotice } from './study.js';
 import { findAnchors } from './anchors.js';
 
 const $ = (s) => document.querySelector(s);
@@ -10,14 +10,16 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const paras = (t) => t.split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
 const STORE_KEY = 'wmp.palace.v1';
 
-// The three modes of the site, chosen by the address:
+// The deployed site is the study and nothing else: every address opens the study sign-in,
+// and there is no start page, Demo or Explore (api/suggest.js says so: studyOnly).
+// When you run the app yourself, there are three modes, chosen by the address:
 //   demo    (/)          the ready-made palaces only. No Claude, so it can be public.
 //   explore (/?explore)  a palace for any Wikipedia article, with Claude. Only where the app
 //                        runs on your own computer; the deployed site does not offer it
 //                        (api/suggest.js). /?article=… also lands here.
 //   study   (/?study)    the timed user-study session, with its own sign-in (js/study.js).
 const params = new URLSearchParams(location.search);
-const MODE = params.has('study') ? 'study' : params.has('explore') || params.has('article') ? 'explore' : 'demo';
+let MODE = params.has('study') ? 'study' : params.has('explore') || params.has('article') ? 'explore' : 'demo';
 
 const room = new Room($('#scene'));
 room.setTheme(THEMES.library);
@@ -96,7 +98,9 @@ const dots = (cur) => `<div class="dots">${palace.chunks.map((c, i) =>
   `<button class="dot ${i === cur ? 'cur' : ''} ${c.objectId ? 'done' : ''}" data-go="${i}" aria-label="Stop ${i + 1}">${c.objectId ? OBJECT_BY_ID[c.objectId].icon : i + 1}</button>`).join('')}</div>`;
 
 // In the study the participant must not leave the page, so no outbound link.
-const attribution = () => (inStudy()
+const attribution = () => (palace.practice
+  ? '<p class="attrib">Practice text. It is not part of the study.</p>'
+  : inStudy()
   ? '<p class="attrib">Text from Wikipedia, CC BY-SA 4.0.</p>'
   : `<p class="attrib">Text from <a href="${esc(palace.url)}" target="_blank" rel="noopener">Wikipedia</a>, CC BY-SA 4.0.</p>`);
 
@@ -114,9 +118,17 @@ function renderTopbar() {
     <button data-top="walk" class="${view.mode === 'walk' ? 'on' : ''}">Free walk</button>` : `
     <button data-top="build" class="on">Placing objects</button>`;
 
+  if (inStudy() && study.practice) {
+    // the practice round in the instructions: no clock, nothing is recorded
+    bar.innerHTML = `
+      <div class="brand">🏛️ <span>Mind Palace</span></div>
+      <div class="title"><span class="title-text">Practice round</span>
+        <span class="meta">not timed · not part of the study</span></div>`;
+    return;
+  }
   if (inStudy()) {
     bar.innerHTML = `
-      <button data-top="home" class="back" title="Leave the study and go to the start page">← Leave study</button>
+      ${study.home ? '<button data-top="home" class="back" title="Leave the study and go to the start page">← Leave study</button>' : ''}
       <div class="brand">🏛️ <span>Mind Palace</span></div>
       <div class="title"><span class="title-text">${esc(palace.title)}</span>
         <span class="meta">${complete ? `${total} stops` : `${placed}/${total} objects placed`}</span></div>
@@ -261,10 +273,10 @@ function keywordSuggestions(chunks) {
 // What this server offers (GET api/suggest): Explore mode at all, and Claude for it.
 // The deployed site answers explore: false. A plain file server has no such endpoint;
 // Explore then works with keyword suggestions, which cost nothing.
-const site = { known: false, explore: true, claude: false };
-const siteReady = MODE === 'study' ? Promise.resolve() : fetch('api/suggest')
+const site = { known: false, explore: true, claude: false, studyOnly: false };
+const siteReady = fetch('api/suggest')
   .then((r) => (r.ok ? r.json() : null))
-  .then((j) => { if (j) Object.assign(site, { explore: !!j.explore, claude: !!j.claude }); })
+  .then((j) => { if (j) Object.assign(site, { explore: !!j.explore, claude: !!j.claude, studyOnly: !!j.studyOnly }); })
   .catch(() => {})
   .then(() => { site.known = true; if (view.mode === 'landing') renderLandingMode(); });
 
@@ -526,6 +538,7 @@ function hideCandidates() {
 /** Show which candidate is pointed at: its label opens, its sentence lights up in the text. */
 function applyHot(k) {
   hotCand = k;
+  if (k !== null) studyNotice('hover'); // the practice round waits for this
   labelEls.forEach((el, n) => {
     el.classList.toggle('hot', n === k);
     el.classList.toggle('cool', k !== null && n !== k);
@@ -858,16 +871,20 @@ function exportPalace() {
 
 // ---- boot ------------------------------------------------------------------------------------
 
+$('#landing').hidden = true;
+room.mode = 'landing';
+await siteReady; // is this the deployed, study-only site?
+if (site.studyOnly) MODE = 'study';
+
 if (MODE === 'study') {
-  $('#landing').hidden = true;
-  room.mode = 'landing';
   bootStudy({
     room,
     previewPalace,
     startPalace: (p) => loadPalace(p),
     getPalace: () => palace,
     lockPalace: () => { hideCandidates(); closePanel(); setHint(''); $('#topbar').hidden = true; room.mode = 'landing'; },
-  }, params.get('study'));
+    home: !site.studyOnly, // whether there is a start page to go back to
+  }, params.get('study') || '');
 } else {
   showLanding();
   if (params.get('article')) {

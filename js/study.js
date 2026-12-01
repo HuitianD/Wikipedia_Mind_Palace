@@ -23,7 +23,9 @@ const ADMIN_KEY = 'wmp.study.admin'; // researcher key, kept for this tab only
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export const study = { session: null };
+// practice: the hands-on round in the instructions is on screen (nothing is recorded)
+// home: there is a start page to go back to (not on the deployed, study-only site)
+export const study = { session: null, practice: false, home: true };
 let hooks = null;
 let config = null;
 let palaceData = null; // the pre-built palace for this session (fresh copy)
@@ -104,6 +106,7 @@ window.addEventListener('pagehide', () => {
 
 /** Record one participant action. Times are ms since reading started. */
 export function log(type, data = {}) {
+  if (study.practice) return practiceEvent(type);
   const s = study.session;
   if (!s?.startedAt || s.endedAt) return;
   s.events.push({ t: elapsed(), type, ...data });
@@ -112,9 +115,14 @@ export function log(type, data = {}) {
 
 /** Called by main.js whenever the palace changes. */
 export function saveStudy(palace) {
-  if (!study.session) return;
+  if (!study.session || study.practice) return; // the practice palace is never kept
   study.session.palace = palace;
   persist();
+}
+
+/** Things main.js tells the practice round about that are not worth logging (pointing at an object). */
+export function notice(type) {
+  if (study.practice) practiceEvent(type);
 }
 
 /** The way out in the middle of the reading. The clock keeps running, so ask first. */
@@ -151,7 +159,7 @@ function fmt(ms) {
 }
 
 const minutes = (n) => `${n} minute${n === 1 ? '' : 's'}`;
-const backToStart = `<p class="fine"><a href="${esc(location.pathname)}">Back to start</a></p>`;
+const backToStart = () => (study.home ? `<p class="fine"><a href="${esc(location.pathname)}">Back to start</a></p>` : '');
 
 const download = (name, obj) => downloadText(name, JSON.stringify(obj, null, 2), 'application/json');
 
@@ -168,6 +176,7 @@ function downloadText(name, text, type) {
 
 export async function bootStudy(h, mode = '') {
   hooks = h;
+  study.home = h.home !== false;
   try {
     config = await (await fetch('data/study.json', { cache: 'no-cache' })).json();
   } catch {
@@ -209,7 +218,8 @@ function showProblem(message) {
 // ---- online sessions ---------------------------------------------------------------
 
 /** In the middle of something: a clock may be running, or a step is half done. */
-const inProgress = (sv) => !!sv.startedAt && (!sv.endedAt || !sv.quiz?.submittedAt || (!!sv.retake && !sv.retake.submittedAt));
+const inProgress = (sv) => !!sv.startedAt && (!sv.endedAt
+  || (config.quiz !== false && (!sv.quiz?.submittedAt || (!!sv.retake && !sv.retake.submittedAt))));
 
 /**
  * Opening the study link asks who is there, every time: several people may use the same
@@ -261,10 +271,10 @@ function showSetup() {
   const nextId = `P${String(logs.length + 1).padStart(2, '0')}`;
   const articles = config.articles.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('');
   showOverlay(`
-    <nav class="modes" aria-label="Mode">
+    ${study.home ? `<nav class="modes" aria-label="Mode">
       <a href="${esc(location.pathname)}" title="Try the ready-made palaces">Demo</a>
       <a class="on" href="${esc(location.pathname)}?study" aria-current="page">Study session</a>
-    </nav>
+    </nav>` : ''}
     <div class="eyebrow">Researcher setup</div>
     <h2>New study session</h2>
     <p class="lead">A timed session for the user study: the participant signs in, reads for a fixed time, and then the page closes.</p>
@@ -347,7 +357,9 @@ function showSignIn() {
   showOverlay(`
     <div class="eyebrow">Study session</div>
     <h2>Before you start</h2>
-    <p class="lead">Please tell us who you are. The research team uses this only to match your answers and to send you the follow-up quiz.</p>
+    <p class="lead">${config.quiz === false
+      ? 'Please tell us who you are. The research team uses this only to match this session with your survey answers, so please use the same email address as in the survey.'
+      : 'Please tell us who you are. The research team uses this only to match your answers and to send you the follow-up quiz.'}</p>
     <form id="signin-form" class="setup">
       <label>Name <input name="name" required maxlength="80" autocomplete="name"></label>
       <label>Email <input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com"></label>
@@ -355,8 +367,10 @@ function showSignIn() {
       <p class="error" id="signin-error" hidden></p>
       <div class="actions"><button class="primary" type="submit">Continue</button></div>
     </form>
-    <p class="fine">The timer has not started yet. Next comes a short introduction; your ${mins} begin when you press <b>Start reading</b>.${s ? '' : ' Each email address can take part once. If you have been here before (you were interrupted, or you are back for the follow-up quiz), sign in with the same email address and you continue where you were.'}</p>
-    ${backToStart}
+    <p class="fine">The timer has not started yet. Next comes a short introduction; your ${mins} begin when you press <b>Start reading</b>.${s ? '' : ` Each email address can take part once.${config.quiz === false
+      ? ' If you were interrupted, sign in with the same email address and you continue where you were.'
+      : ' If you have been here before (you were interrupted, or you are back for the follow-up quiz), sign in with the same email address and you continue where you were.'}`}</p>
+    ${backToStart()}
     ${s ? `<details class="researcher">
       <summary>Researcher</summary>
       <p>Session <b>${esc(s.participant)}</b> · ${s.condition === 'palace' ? 'Mind Palace' : 'Standard article'} · ${s.readingMinutes} min</p>
@@ -401,28 +415,51 @@ function showSignIn() {
 
 // ---- walkthrough (procedure step 2) ------------------------------------------------
 
-function walkthroughSteps() {
+// ---- instructions ------------------------------------------------------------------------
+// Mind Palace: two cards that explain the idea, a hands-on practice round with a short
+// text that has nothing to do with the study, then the card that starts the clock.
+// Standard article: three plain cards.
+
+function articleSteps() {
   const s = study.session;
-  const mins = s.readingMinutes;
-  if (s.condition === 'article') {
-    return [
-      { title: 'Read the article', body: `You will read the Wikipedia article <b>${esc(s.article.title)}</b>. Read it the way you normally would. Afterwards there will be questions about it.` },
-      { title: 'Highlighting', body: 'You can highlight anything by selecting text with the mouse. Click a highlight to remove it.' },
-      { title: `You have ${minutes(mins)}`, body: 'The timer starts when you press <b>Start reading</b>. When time is up the article will close. If you finish early, press <b>I\'m done</b>.' },
-    ];
-  }
   return [
-    { title: 'This is your mind palace', body: `The article <b>${esc(s.article.title)}</b> has been split into <b>${s.stops} parts</b>. Each part belongs to one stop along the dotted path in this room, numbered from the door.` },
-    { title: 'Read, then choose an object', body: 'At each stop, read the text on the right. A few objects float around the stop: point at one to see which part of the text it stands for, and click it to set it down. Choose the one that will remind you of what you just read. They are only ideas; pick whatever works for you, or open the full list.' },
-    { title: 'Walk through your palace', body: 'Drag to look around and use W A S D (or the arrow keys) to walk. Click an object to reread its text. When every stop has an object you can take a guided tour along the path.' },
-    { title: `You have ${minutes(mins)}`, body: 'The timer starts when you press <b>Start reading</b>. When time is up the room will close. If you finish early, press <b>I\'m done</b>.' },
+    { title: 'Read the article', body: `You will read the Wikipedia article <b>${esc(s.article.title)}</b>. Read it the way you normally would. Afterwards there will be questions about it.` },
+    { title: 'Highlighting', body: 'You can highlight anything by selecting text with the mouse. Click a highlight to remove it.' },
+    { title: `You have ${minutes(s.readingMinutes)}`, body: 'The timer starts when you press <b>Start reading</b>. When time is up the article will close. If you finish early, press <b>I\'m done</b>.' },
+  ];
+}
+
+function palaceIntro() {
+  const s = study.session;
+  return [
+    {
+      title: 'You will build a mind palace',
+      body: `
+        <p class="lead">A mind palace is a memory technique: you tie each thing you want to remember to an object in a place you can picture. Here, the place is this room.</p>
+        <div class="match" aria-label="How it works">
+          <div><span class="match-icon">📄</span><b>A part of the text</b><span>The article is split into ${s.stops} parts.</span></div>
+          <i>→</i>
+          <div><span class="match-icon">🏺</span><b>An object you choose</b><span>One object for each part.</span></div>
+          <i>→</i>
+          <div><span class="match-icon">📍</span><b>A stop in the room</b><span>The object stands there and holds that text.</span></div>
+        </div>
+        <p class="lead">Later, seeing the object brings back what its text said.</p>`,
+      next: 'Next',
+    },
+    {
+      title: 'Try it first',
+      body: `
+        <p class="lead">Before the real article, you will practise with a short text about pencils: read, match an object to it, and set the object down.</p>
+        <p class="lead">It takes about a minute. It is <b>not timed</b>, and nothing in it is part of the study.</p>`,
+      next: 'Start the practice',
+    },
   ];
 }
 
 function showWalkthrough(k) {
-  const steps = walkthroughSteps();
   const s = study.session;
-  if (s.condition === 'palace' && k === 0) hooks.previewPalace(palaceData);
+  if (s.condition === 'palace') return showPalaceIntro(k);
+  const steps = articleSteps();
   const step = steps[k];
   const last = k === steps.length - 1;
   showOverlay(`
@@ -435,15 +472,127 @@ function showWalkthrough(k) {
       ${k > 0 ? '<button type="button" id="wt-back">Back</button>' : ''}
       <button type="button" class="primary" id="wt-next">${last ? 'Start reading' : 'Next'}</button>
     </div>
-    ${backToStart}`, `walkthrough-overlay ${s.condition}`);
+    ${backToStart()}`, `walkthrough-overlay ${s.condition}`);
   $('#wt-back')?.addEventListener('click', () => showWalkthrough(k - 1));
   $('#wt-next').addEventListener('click', () => (last ? beginReading() : showWalkthrough(k + 1)));
+}
+
+function showPalaceIntro(k) {
+  const cards = palaceIntro();
+  const card = cards[k];
+  if (k === 0) hooks.previewPalace(palaceData); // the empty room, behind the card
+  showOverlay(`
+    <div class="eyebrow">How it works · ${k + 1} of ${cards.length + 1}</div>
+    <h2>${card.title}</h2>
+    ${card.body}
+    <div class="actions">
+      ${k > 0 ? '<button type="button" id="wt-back">Back</button>' : ''}
+      <button type="button" class="primary" id="wt-next">${card.next}</button>
+    </div>
+    ${backToStart()}`, 'walkthrough-overlay palace intro');
+  $('#wt-back')?.addEventListener('click', () => showPalaceIntro(k - 1));
+  $('#wt-next').addEventListener('click', (e) => {
+    if (k < cards.length - 1) return showPalaceIntro(k + 1);
+    e.target.disabled = true;
+    startPractice();
+  });
+}
+
+// ---- the practice round --------------------------------------------------------------------
+// The participant does the real thing once, on a two-stop practice text, in the real room.
+// A small card in the corner says what to do next and moves on by itself when they have
+// done it. Nothing here is logged, saved or timed.
+
+const PRACTICE_STEPS = [
+  { key: 'read', title: 'Read this part', body: 'The text on the right is one part of a short practice article. In the real session, every part of the article sits at one stop, like this one.', button: 'I have read it' },
+  { key: 'point', title: 'Point at a floating object', body: 'A few objects float around the stop. Move your pointer over one of them, or over its name below the text. The sentence it stands for lights up in the text.', wait: 'Point at an object to go on' },
+  { key: 'place', title: 'Click one to set it down', body: 'Choose the object that will best remind <em>you</em> of this part, and click it. From now on that object is the landmark for this text.', wait: 'Place an object to go on' },
+  { key: 'second', title: 'Now the next stop', body: 'The path has moved on to stop 2. Read its text, then match an object to it and set it down too.', wait: 'Place the second object to go on' },
+  { key: 'review', title: 'Click an object to reread', body: 'Every stop has its object now. Click one of the two objects standing in the room: its text opens again. This is how you go back over what you read.', wait: 'Click an object in the room to go on' },
+  { key: 'done', title: 'That is all there is to it', body: 'You read a part, matched an object to it, set it down, and came back to it. The real article works the same way, with more stops.', button: 'Continue' },
+];
+const stageOf = (key) => PRACTICE_STEPS.findIndex((x) => x.key === key);
+let practiceFile = null;   // data/practice.json
+let practicePalace = null; // this round's copy
+let practiceStage = 0;
+
+async function startPractice() {
+  try {
+    practiceFile ??= await (await fetch('data/practice.json', { cache: 'no-cache' })).json();
+  } catch {
+    return showReady(); // no practice text: go straight to the start card
+  }
+  practicePalace = structuredClone(practiceFile);
+  practiceStage = 0;
+  study.practice = true;
+  hooks.startPalace(practicePalace);
+  showCoach();
+}
+
+function showCoach() {
+  const step = PRACTICE_STEPS[practiceStage];
+  showOverlay(`
+    <div class="eyebrow">Practice · step ${practiceStage + 1} of ${PRACTICE_STEPS.length}</div>
+    <h2>${step.title}</h2>
+    <p class="lead">${step.body}</p>
+    <div class="walk-dots">${PRACTICE_STEPS.map((_, i) => `<span class="${i === practiceStage ? 'cur' : i < practiceStage ? 'done' : ''}"></span>`).join('')}</div>
+    <div class="actions">
+      ${step.button ? `<button type="button" class="primary" id="coach-next">${step.button}</button>` : `<span class="coach-wait">${step.wait}</span>`}
+      <button type="button" class="link" id="coach-skip">Skip the practice</button>
+    </div>`, 'coach-overlay');
+  $('#coach-next')?.addEventListener('click', () => {
+    if (practiceStage >= PRACTICE_STEPS.length - 1) return finishPractice();
+    practiceStage += 1;
+    showCoach();
+  });
+  $('#coach-skip').addEventListener('click', finishPractice);
+}
+
+/** Something happened in the room during the practice: move the coach on if it was what it waited for. */
+function practiceEvent(type) {
+  if (!study.practice || !practicePalace) return;
+  const placed = practicePalace.chunks.filter((c) => c.objectId).length;
+  let next = practiceStage;
+  if (type === 'hover' && practiceStage === stageOf('point')) next = stageOf('place');
+  if (type === 'object_choose') next = placed >= practicePalace.chunks.length ? stageOf('review') : Math.max(practiceStage, stageOf('second'));
+  if (type === 'reread' && practiceStage === stageOf('review')) next = stageOf('done');
+  if (next !== practiceStage) { practiceStage = next; showCoach(); }
+}
+
+function finishPractice() {
+  study.practice = false;
+  practicePalace = null;
+  hooks.lockPalace();               // the practice text and its objects leave the page
+  hooks.previewPalace(palaceData);  // the room for the real article, still empty
+  showReady();
+}
+
+/** The last card: what is about to happen, and the button that starts the clock. */
+function showReady() {
+  const s = study.session;
+  showOverlay(`
+    <div class="eyebrow">You are ready</div>
+    <h2>Now the real article</h2>
+    <ul class="quiz-rules">
+      <li>The article is <b>${esc(s.article.title)}</b>, in <b>${s.stops} parts</b>: ${s.stops} stops along the path, one object to place at each.</li>
+      <li>You have <b>${minutes(s.readingMinutes)}</b>. The timer is at the top of the page and starts when you press <b>Start reading</b>.</li>
+      <li>When every stop has its object, take the guided tour or walk around and click objects to reread.</li>
+      <li>When the time is up the room closes. If you finish early, press <b>I'm done</b>.</li>
+    </ul>
+    <p class="error" id="wt-error" hidden></p>
+    <div class="actions">
+      <button type="button" id="wt-again">Practise again</button>
+      <button type="button" class="primary" id="wt-next">Start reading</button>
+    </div>`, 'walkthrough-overlay palace intro');
+  $('#wt-again').addEventListener('click', (e) => { e.target.disabled = true; startPractice(); });
+  $('#wt-next').addEventListener('click', beginReading);
 }
 
 // ---- reading (procedure step 3) ----------------------------------------------------
 
 async function beginReading() {
   const s = study.session;
+  study.practice = false;
   if (online) {
     // the server starts the clock; without it the session cannot begin
     const button = $('#wt-next');
@@ -569,7 +718,7 @@ async function sendEnd(reason) {
   for (let attempt = 0; attempt <= 40; attempt++) {
     try {
       await api('end', { token, reason, ...progress() });
-      say('');
+      say(config.quiz === false ? 'Your session has been saved.' : '');
       return true;
     } catch (err) {
       if (err.status === 401 || err.status === 400) break;
@@ -639,7 +788,7 @@ const quizBackend = {
 
 /** Where a participant goes once the reading is closed: whichever quiz round is due, else the closed screen. */
 function afterReading(record, opts = {}) {
-  if (record.quizSkipped) return showEnd(record, opts);
+  if (config.quiz === false || record.quizSkipped) return showEnd(record, opts); // the questions are in the survey
   if (!record.quiz?.submittedAt) return record.quiz?.startedAt ? openQuiz(record, opts, 'quiz') : showQuizIntro(record, opts, 'quiz');
   if (!online || record.retakeOpensAt == null || record.retake?.submittedAt) return showEnd(record, opts);
   if (record.retake?.startedAt) return openQuiz(record, opts, 'retake'); // reloaded in the middle of it
@@ -785,7 +934,7 @@ async function submitQuiz(record, round, answers, reason) {
 
 const httpsLink = (url, label) => (/^https:\/\//.test(url || '') ? `<a class="button primary" href="${esc(url)}">${label}</a>` : '');
 /** The buttons on a closed screen: the research team's form if there is one, and the way to the Demo. */
-const endActions = (formLink) => `<div class="actions end-actions">${formLink}<button type="button" class="${formLink ? '' : 'primary'}" data-go="demo">Explore the demo palaces →</button></div>`;
+const endActions = (formLink) => `<div class="actions end-actions">${formLink}${study.home ? `<button type="button" class="${formLink ? '' : 'primary'}" data-go="demo">Explore the demo palaces →</button>` : ''}</div>`;
 /** Leave the study page for the start page, where the ready-made palaces are. */
 const goToStart = () => { location.href = location.pathname; };
 const wireEndActions = () => overlay().querySelector('[data-go=demo]')?.addEventListener('click', goToStart);
@@ -801,6 +950,29 @@ function showEnd(record, { saved = false, returning = false } = {}) {
   const quizDone = !!record.quiz?.submittedAt;
   const first = record.person?.name ? `, ${esc(record.person.name.split(/\s+/)[0])}` : '';
   const savedLine = `<p class="fine" id="save-state">${saved ? 'Your session has been saved.' : 'Saving your session… Please keep this page open.'}</p>`;
+  if (online && config.quiz === false) {
+    // No questions here: the participant goes back to the survey they came from.
+    const survey = /^https:\/\//.test(config.afterReadingUrl || '') ? config.afterReadingUrl : '';
+    const what = record.condition === 'palace' ? 'room' : 'article';
+    showOverlay(`
+      <div class="eyebrow">${record.endReason === 'timeout' ? 'Time is up' : 'Reading finished'}</div>
+      <h2>Thank you${first}!</h2>
+      <p class="lead">${returning ? `You have already done the reading, so the ${what} cannot be opened again.`
+        : record.endReason === 'timeout' ? `Your reading time is over and the ${what} is now closed.` : `Your reading session is closed, and so is the ${what}.`}</p>
+      <p class="lead come-back"><b>Next: go back to the survey.</b> Return to the survey you came from and continue with the questions there.${survey ? ' If you cannot find it, open it again with the button below.' : ''}</p>
+      <div class="actions end-actions">
+        ${survey ? '<button type="button" class="primary" data-go="survey">Open the survey →</button>' : ''}
+        ${study.home ? '<button type="button" data-go="demo">Explore the demo palaces</button>' : ''}
+      </div>
+      ${savedLine}`, 'end-overlay');
+    wireEndActions();
+    overlay().querySelector('[data-go=survey]')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      await Promise.race([endSaved, sleep(4000)]); // do not leave before the session is saved
+      location.href = survey;
+    });
+    return;
+  }
   if (online && record.retake?.submittedAt) {
     // both rounds are in
     const next = httpsLink(config.afterRetakeUrl, 'Continue to the last question');
@@ -946,12 +1118,12 @@ async function toRecord(sv, at, quiz = []) {
   return { record, st, qs, rs };
 }
 
-function toCsv(records, quiz = []) {
+function toCsv(records, quiz = [], quizOn = true) {
   const stops = Math.max(0, ...records.map((r) => r.stops || 0));
   const head = ['participant', 'name', 'email', 'age', 'condition', 'status', 'signed_in', 'started', 'reading_seconds',
     'objects_placed', 'object_changes', 'highlights', ...Array.from({ length: stops }, (_, i) => `seconds_stop_${i + 1}`),
-    'quiz_status', 'quiz_started', 'quiz_seconds', 'quiz_seconds_after_reading', ...quiz.map((q) => q.id),
-    'retake_status', 'retake_started', 'retake_seconds', 'retake_hours_after_quiz', ...quiz.map((q) => `retake_${q.id}`)];
+    ...(quizOn ? ['quiz_status', 'quiz_started', 'quiz_seconds', 'quiz_seconds_after_reading', ...quiz.map((q) => q.id),
+      'retake_status', 'retake_started', 'retake_seconds', 'retake_hours_after_quiz', ...quiz.map((q) => `retake_${q.id}`)] : [])];
   const cell = (v) => {
     let t = v == null ? '' : String(v);
     if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; // a name must never run as a spreadsheet formula
@@ -961,8 +1133,8 @@ function toCsv(records, quiz = []) {
     r.participant, r.person.name, r.person.email, r.person.age, r.condition, r.status, r.person.signedInAt, r.startedAtIso,
     r.summary ? Math.round(r.summary.readingMs / 1000) : '', r.summary?.objectsPlaced, r.summary?.objectChanges, r.summary?.highlightCount,
     ...Array.from({ length: stops }, (_, i) => r.summary?.secondsPerStop?.[i + 1]),
-    r.quizStatus, r.quiz?.startedAtIso, r.quiz?.seconds, r.quiz?.secondsAfterReading, ...quiz.map((q) => r.quiz?.answers?.[q.id]),
-    r.retakeStatus, r.retake?.startedAtIso, r.retake?.seconds, r.retake?.hoursAfterQuiz, ...quiz.map((q) => r.retake?.answers?.[q.id]),
+    ...(quizOn ? [r.quizStatus, r.quiz?.startedAtIso, r.quiz?.seconds, r.quiz?.secondsAfterReading, ...quiz.map((q) => r.quiz?.answers?.[q.id]),
+      r.retakeStatus, r.retake?.startedAtIso, r.retake?.seconds, r.retake?.hoursAfterQuiz, ...quiz.map((q) => r.retake?.answers?.[q.id])] : []),
   ]);
   return [head, ...rows].map((row) => row.map(cell).join(',')).join('\n');
 }
@@ -977,7 +1149,8 @@ async function showAdmin() {
     try { sessionStorage.removeItem(ADMIN_KEY); } catch { /* ignore */ }
     return showAdminKey(err.message);
   }
-  const quiz = Array.isArray(data.quiz) ? data.quiz : [];
+  const quizOn = config.quiz !== false;
+  const quiz = quizOn && Array.isArray(data.quiz) ? data.quiz : [];
   const rows = await Promise.all(data.sessions.map((sv) => toRecord(sv, data.now, quiz)));
   const records = rows.map((r) => r.record);
   const count = (c) => records.filter((r) => r.condition === c).length;
@@ -991,7 +1164,7 @@ async function showAdmin() {
   showOverlay(`
     <div class="eyebrow">Research team</div>
     <h2>Study data</h2>
-    <p class="lead">${records.length} participant${records.length === 1 ? '' : 's'} · ${count('palace')} Mind Palace · ${count('article')} standard article · ${done} finished reading · ${quizDone} finished the quiz · ${retakeDone} finished the retake</p>
+    <p class="lead">${records.length} participant${records.length === 1 ? '' : 's'} · ${count('palace')} Mind Palace · ${count('article')} standard article · ${done} finished reading${quizOn ? ` · ${quizDone} finished the quiz · ${retakeDone} finished the retake` : ''}</p>
     <label class="share">Link for participants
       <span><input id="share-link" readonly value="${esc(link)}"><button type="button" id="copy-link">Copy</button></span>
     </label>
@@ -1003,7 +1176,7 @@ async function showAdmin() {
       <button type="button" id="admin-lock">Lock</button>
     </div>
     <div class="admin-table-wrap"><table class="admin-table">
-      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Age</th><th>Condition</th><th>Status</th><th>Signed in</th><th>Read</th><th>Result</th><th>Quiz</th><th>Retake</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Age</th><th>Condition</th><th>Status</th><th>Signed in</th><th>Read</th><th>Result</th>${quizOn ? '<th>Quiz</th><th>Retake</th>' : ''}<th></th></tr></thead>
       <tbody>${rows.map(({ record: r, st, qs, rs }, i) => `<tr>
         <td><b>${esc(r.participant)}</b></td>
         <td>${esc(r.person.name)}</td>
@@ -1014,12 +1187,12 @@ async function showAdmin() {
         <td>${esc(when(r.person.signedInAt))}</td>
         <td>${st.ms == null ? '–' : fmt(st.ms)}</td>
         <td>${!r.summary ? '–' : r.condition === 'palace' ? `${r.summary.objectsPlaced ?? 0}/${r.stops} objects` : `${r.summary.highlightCount} highlight${r.summary.highlightCount === 1 ? '' : 's'}`}</td>
-        <td>${esc(qs.label)}${qs.answered == null ? '' : `<br><small>${qs.answered}/${quiz.length} answered · ${fmt(qs.ms)}</small>`}</td>
-        <td>${esc(rs.label)}${rs.answered == null ? '' : `<br><small>${rs.answered}/${quiz.length} answered · ${fmt(rs.ms)}${r.retake?.hoursAfterQuiz == null ? '' : ` · ${r.retake.hoursAfterQuiz} h later`}</small>`}</td>
+        ${quizOn ? `<td>${esc(qs.label)}${qs.answered == null ? '' : `<br><small>${qs.answered}/${quiz.length} answered · ${fmt(qs.ms)}</small>`}</td>
+        <td>${esc(rs.label)}${rs.answered == null ? '' : `<br><small>${rs.answered}/${quiz.length} answered · ${fmt(rs.ms)}${r.retake?.hoursAfterQuiz == null ? '' : ` · ${r.retake.hoursAfterQuiz} h later`}</small>`}</td>` : ''}
         <td><button type="button" data-dl="${i}">JSON</button> <button type="button" data-del="${i}">Delete</button></td>
       </tr>`).join('') || '<tr><td colspan="12">No one has signed in yet.</td></tr>'}</tbody>
     </table></div>
-    <details class="researcher answer-key">
+    <details class="researcher answer-key" ${quizOn ? '' : 'hidden'}>
       <summary>Quiz questions and expected answers</summary>
       <ol>${quiz.map((q) => `<li>${esc(q.text)}<br><b>${esc(q.answer)}</b></li>`).join('')}</ol>
       <p>Each participant's answers are in the downloads: one column per question in the CSV, and next to the expected answer in the JSON.</p>
@@ -1033,7 +1206,7 @@ async function showAdmin() {
   };
   $('#admin-refresh').onclick = showAdmin;
   $('#admin-json').onclick = () => download(`mind-palace-study-${day}.json`, records);
-  $('#admin-csv').onclick = () => downloadText(`mind-palace-study-${day}.csv`, toCsv(records, quiz), 'text/csv');
+  $('#admin-csv').onclick = () => downloadText(`mind-palace-study-${day}.csv`, toCsv(records, quiz, quizOn), 'text/csv');
   $('#admin-lock').onclick = () => {
     try { sessionStorage.removeItem(ADMIN_KEY); } catch { /* ignore */ }
     showAdminKey();
@@ -1074,7 +1247,7 @@ function showReader() {
     <header class="reader-bar">
       <span class="reader-brand">Wikipedia</span>
       <span class="study-timer" title="Reading time left"></span>
-      <button type="button" id="reader-home" title="Leave the study and go to the start page">← Leave study</button>
+      ${study.home ? '<button type="button" id="reader-home" title="Leave the study and go to the start page">← Leave study</button>' : ''}
       <button type="button" id="reader-done">I'm done</button>
     </header>
     <article class="reader-page">
@@ -1085,7 +1258,7 @@ function showReader() {
     </article>`;
   reader.hidden = false;
   hooks.room.renderer.setAnimationLoop(null); // the 3D room is not shown in this condition
-  $('#reader-home').onclick = leaveStudy;
+  $('#reader-home')?.addEventListener('click', leaveStudy);
   $('#reader-done').onclick = finishEarly;
 
   // restore highlights after a reload

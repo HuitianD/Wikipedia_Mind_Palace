@@ -1,0 +1,52 @@
+{
+  "format": "wikipedia-mind-palace",
+  "version": 2,
+  "title": "Practice round",
+  "url": "",
+  "practice": true,
+  "license": "Practice text written for this study. Not from Wikipedia, and not part of the study.",
+  "theme": "library",
+  "suggestedBy": { "source": "practice" },
+  "chunks": [
+    {
+      "id": "p0",
+      "heading": "Practice · Where the pencil came from",
+      "parts": [
+        {
+          "heading": "Where the pencil came from",
+          "section": "Where the pencil came from",
+          "text": "The pencil began with a discovery in the hills of Borrowdale, England, in the 1500s: a large deposit of pure graphite.\nLocal shepherds were the first to use the dark, greasy mineral, marking their sheep with it.\nGraphite is soft and snaps easily, so people wrapped sticks of it in string. Later the graphite was glued into a hollowed-out strip of wood, and the wooden pencil was born.",
+          "full": "The pencil began with a discovery in the hills of Borrowdale, England, in the 1500s: a large deposit of pure graphite.\nLocal shepherds were the first to use the dark, greasy mineral, marking their sheep with it.\nGraphite is soft and snaps easily, so people wrapped sticks of it in string. Later the graphite was glued into a hollowed-out strip of wood, and the wooden pencil was born.",
+          "trimmed": false
+        }
+      ],
+      "suggestions": [
+        { "id": "mountain", "why": "A large deposit of pure graphite lies in the hills of Borrowdale." },
+        { "id": "dog", "why": "Local shepherds mark their sheep with the dark, greasy mineral." },
+        { "id": "tree", "why": "Graphite glued into a strip of wood: the wooden pencil is born." },
+        { "id": "magnifier", "why": "The pencil began with a discovery in England in the 1500s." }
+      ],
+      "objectId": null
+    },
+    {
+      "id": "p1",
+      "heading": "Practice · What is inside a pencil",
+      "parts": [
+        {
+          "heading": "What is inside a pencil",
+          "section": "What is inside a pencil",
+          "text": "A pencil \"lead\" contains no lead at all. In 1795 the French inventor Nicolas-Jacques Conté mixed powdered graphite with clay and baked the mixture in a kiln.\nHis recipe is still used today: more clay gives a harder pencil that draws a lighter line, and more graphite gives a softer pencil that draws a darker line.\nThat is what the letters H and B on a pencil stand for: hard and black.",
+          "full": "A pencil \"lead\" contains no lead at all. In 1795 the French inventor Nicolas-Jacques Conté mixed powdered graphite with clay and baked the mixture in a kiln.\nHis recipe is still used today: more clay gives a harder pencil that draws a lighter line, and more graphite gives a softer pencil that draws a darker line.\nThat is what the letters H and B on a pencil stand for: hard and black.",
+          "trimmed": false
+        }
+      ],
+      "suggestions": [
+        { "id": "campfire", "why": "The mixture of graphite and clay is baked in a kiln." },
+        { "id": "flask", "why": "The French inventor Conté mixed powdered graphite with clay in 1795." },
+        { "id": "scales", "why": "More clay gives a harder, lighter line; more graphite a softer, darker line." },
+        { "id": "chalkboard", "why": "The letters H and B stand for hard and black." }
+      ],
+      "objectId": null
+    }
+  ]
+}

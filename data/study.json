@@ -1,8 +1,12 @@
 {
   "readingMinutes": 15,
+  "conditions": [
+    "palace"
+  ],
+  "quiz": false,
   "quizMinutes": 10,
   "retakeAfterHours": 48,
-  "afterReadingUrl": "",
+  "afterReadingUrl": "https://brown.co1.qualtrics.com/jfe/form/SV_6hgrvhlJ78Dsw5M",
   "afterRetakeUrl": "",
   "articles": [
     {
