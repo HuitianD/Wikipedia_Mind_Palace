@@ -109,7 +109,9 @@ So the site is set up for one thing: **the Mind Palace reading session.** In `da
 
 - `"conditions": ["palace"]`: everyone who signs in gets the Mind Palace.
 - `"quiz": false`: the site asks no questions.
-- `"afterReadingUrl"`: the Mind Palace group's survey, for the button on the closed screen.
+- `"afterReadingUrl": ""`: no link back. The survey opens the site in a new tab, so the closed screen
+  just tells people to switch back to the survey tab. (Put an `https://` address here and the closed screen
+  gets an *Open the survey* button; that reopens the survey rather than returning to the open one.)
 
 And **the deployed site is the study only**: every address opens the study sign-in, and there is no start
 page, Demo or Explore (they are still there when you run the app yourself).
@@ -127,8 +129,7 @@ What a participant goes through:
    reading*, before any object is placed, so building the palace counts as reading time. It shows in the
    top bar and turns red in the last minute.
 4. **Closed:** when time runs out, or they press *I'm done*, the room is taken off the page and stays
-   closed. The screen tells them to go back to the survey, with an *Open the survey* button in case they
-   lost it.
+   closed. The screen tells them to switch back to the survey tab and continue there.
 
 **The earlier design is still in the code** and comes back with two settings: `"conditions": ["palace",
 "article"]` makes the site assign people itself, balanced between the Mind Palace and a plain article page

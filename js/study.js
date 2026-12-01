@@ -959,11 +959,11 @@ function showEnd(record, { saved = false, returning = false } = {}) {
       <h2>Thank you${first}!</h2>
       <p class="lead">${returning ? `You have already done the reading, so the ${what} cannot be opened again.`
         : record.endReason === 'timeout' ? `Your reading time is over and the ${what} is now closed.` : `Your reading session is closed, and so is the ${what}.`}</p>
-      <p class="lead come-back"><b>Next: go back to the survey.</b> Return to the survey you came from and continue with the questions there.${survey ? ' If you cannot find it, open it again with the button below.' : ''}</p>
-      <div class="actions end-actions">
+      <p class="lead come-back"><b>Next: go back to the survey.</b> The survey is still open in the browser tab you came from. Switch back to that tab and continue with the questions there.</p>
+      ${survey || study.home ? `<div class="actions end-actions">
         ${survey ? '<button type="button" class="primary" data-go="survey">Open the survey →</button>' : ''}
         ${study.home ? '<button type="button" data-go="demo">Explore the demo palaces</button>' : ''}
-      </div>
+      </div>` : ''}
       ${savedLine}`, 'end-overlay');
     wireEndActions();
     overlay().querySelector('[data-go=survey]')?.addEventListener('click', async (e) => {
