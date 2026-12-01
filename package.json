@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env server.mjs",
-    "build-palace": "node --env-file-if-exists=.env scripts/build-palace.mjs"
+    "build-palace": "node --env-file-if-exists=.env scripts/build-palace.mjs",
+    "pull-study": "node --env-file-if-exists=.env scripts/pull-study.mjs"
   },
   "engines": {
     "node": ">=20.19"

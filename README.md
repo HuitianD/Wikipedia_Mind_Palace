@@ -148,6 +148,12 @@ Set `MONGODB_URI` and `STUDY_ADMIN_KEY` (see `.env.example`) and `/?study` becom
 - **Forms after each round:** set `afterReadingUrl` in `data/study.json` to a form (an `https://` link),
   for example the follow-up questions, and the screen after the first quiz shows a *Continue to the
   questions* button. `afterRetakeUrl` does the same after the retake, for the second-session question.
+- **Pulling the data to your computer:** `npm run pull-study` copies everything from the database into
+  `study-data/` (git-ignored): `participants.csv` (one row per participant, with reading time, time per
+  stop, quiz and retake times and every answer), `answers.csv` (one row per answer next to the question
+  and the expected answer, for grading) and `sessions/P01.json` (the full record with the event log).
+  `npm run pull-study -- --watch` keeps running and pulls again whenever someone signs in, finishes
+  reading or hands in a quiz. It only reads; it uses `MONGODB_URI` from `.env`. Times are in UTC.
 - **Nobody is reminded automatically.** The closed screen tells participants when to come back; send them
   the link again after two days. The researcher page shows whose retake is open and not yet started.
 

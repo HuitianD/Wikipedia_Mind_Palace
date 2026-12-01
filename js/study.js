@@ -141,6 +141,7 @@ function fmt(ms) {
 }
 
 const minutes = (n) => `${n} minute${n === 1 ? '' : 's'}`;
+const backToStart = `<p class="fine"><a href="${esc(location.pathname)}">Back to start</a></p>`;
 
 const download = (name, obj) => downloadText(name, JSON.stringify(obj, null, 2), 'application/json');
 
@@ -345,6 +346,7 @@ function showSignIn() {
       <div class="actions"><button class="primary" type="submit">Continue</button></div>
     </form>
     <p class="fine">The timer has not started yet. Next comes a short introduction; your ${mins} begin when you press <b>Start reading</b>.${s ? '' : ' Each email address can take part once. If you have been here before (you were interrupted, or you are back for the follow-up quiz), sign in with the same email address and you continue where you were.'}</p>
+    ${backToStart}
     ${s ? `<details class="researcher">
       <summary>Researcher</summary>
       <p>Session <b>${esc(s.participant)}</b> · ${s.condition === 'palace' ? 'Mind Palace' : 'Standard article'} · ${s.readingMinutes} min</p>
@@ -422,7 +424,8 @@ function showWalkthrough(k) {
     <div class="actions">
       ${k > 0 ? '<button type="button" id="wt-back">Back</button>' : ''}
       <button type="button" class="primary" id="wt-next">${last ? 'Start reading' : 'Next'}</button>
-    </div>`, `walkthrough-overlay ${s.condition}`);
+    </div>
+    ${backToStart}`, `walkthrough-overlay ${s.condition}`);
   $('#wt-back')?.addEventListener('click', () => showWalkthrough(k - 1));
   $('#wt-next').addEventListener('click', () => (last ? beginReading() : showWalkthrough(k + 1)));
 }
@@ -1051,6 +1054,7 @@ function showReader() {
     <header class="reader-bar">
       <span class="reader-brand">Wikipedia</span>
       <span class="study-timer" title="Reading time left"></span>
+      <button type="button" id="reader-home">Home</button>
       <button type="button" id="reader-done">I'm done</button>
     </header>
     <article class="reader-page">
@@ -1061,6 +1065,7 @@ function showReader() {
     </article>`;
   reader.hidden = false;
   hooks.room.renderer.setAnimationLoop(null); // the 3D room is not shown in this condition
+  $('#reader-home').onclick = () => { location.href = location.pathname; };
   $('#reader-done').onclick = finishEarly;
 
   // restore highlights after a reload

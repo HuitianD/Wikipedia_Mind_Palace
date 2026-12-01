@@ -1,3 +1,6 @@
 node_modules/
 .env
+.env.local
 .vercel
+# study data pulled from the database: names, emails, ages, answers
+study-data/

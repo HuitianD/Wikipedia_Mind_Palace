@@ -120,7 +120,7 @@ function renderTopbar() {
       <div class="title"><span class="title-text">${esc(palace.title)}</span>
         <span class="meta">${complete ? `${total} stops` : `${placed}/${total} objects placed`}</span></div>
       <span class="study-timer" title="Reading time left"></span>
-      <nav>${modeButtons}<button data-top="finish">I'm done</button></nav>`;
+      <nav>${modeButtons}<button data-top="home" title="Return to the start page">Home</button><button data-top="finish">I'm done</button></nav>`;
     return;
   }
 
@@ -135,7 +135,7 @@ function renderTopbar() {
       ${modeButtons}
       ${complete ? `<button data-top="recall" class="${view.mode === 'recall' ? 'on' : ''}">Recall test</button>` : ''}
       <button data-top="export" title="Download the palace file">Export</button>
-      <button data-top="new" title="Start over with another article">New</button>
+      <button data-top="new" title="Leave this palace and return to the start page">Home</button>
     </nav>`;
 }
 
@@ -147,6 +147,7 @@ $('#topbar').addEventListener('click', (e) => {
   if (act === 'build') goBuild(view.index ?? 0);
   if (act === 'export') exportPalace();
   if (act === 'new') showLanding();
+  if (act === 'home') location.href = location.pathname;
   if (act === 'finish') finishEarly();
 });
 $('#topbar').addEventListener('change', (e) => {
