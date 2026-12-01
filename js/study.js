@@ -117,6 +117,16 @@ export function saveStudy(palace) {
   persist();
 }
 
+/** The way out in the middle of the reading. The clock keeps running, so ask first. */
+export function leaveStudy() {
+  const s = study.session;
+  if (s?.startedAt && !s.endedAt) {
+    const left = Math.max(0, s.readingMinutes * 60000 - elapsed());
+    if (!window.confirm(`Leave the study page? Your reading time keeps running while you are away (${fmt(left)} left). You can come back with the same link.`)) return;
+  }
+  location.href = location.pathname;
+}
+
 export function finishEarly() {
   if (!study.session?.startedAt || study.session.endedAt) return;
   const left = Math.max(0, study.session.readingMinutes * 60000 - elapsed());
@@ -773,7 +783,12 @@ async function submitQuiz(record, round, answers, reason) {
   if ($('#quiz-saving')) $('#quiz-saving').textContent = 'Your answers could not be saved. Please keep this page open and tell the research team.';
 }
 
-const httpsLink = (url, label) => (/^https:\/\//.test(url || '') ? `<div class="actions"><a class="button primary" href="${esc(url)}">${label}</a></div>` : '');
+const httpsLink = (url, label) => (/^https:\/\//.test(url || '') ? `<a class="button primary" href="${esc(url)}">${label}</a>` : '');
+/** The buttons on a closed screen: the research team's form if there is one, and the way to the Demo. */
+const endActions = (formLink) => `<div class="actions end-actions">${formLink}<button type="button" class="${formLink ? '' : 'primary'}" data-go="demo">Explore the demo palaces →</button></div>`;
+/** Leave the study page for the start page, where the ready-made palaces are. */
+const goToStart = () => { location.href = location.pathname; };
+const wireEndActions = () => overlay().querySelector('[data-go=demo]')?.addEventListener('click', goToStart);
 const longDate = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /**
@@ -785,7 +800,7 @@ function showEnd(record, { saved = false, returning = false } = {}) {
   const what = record.condition === 'palace' ? 'room' : 'article';
   const quizDone = !!record.quiz?.submittedAt;
   const first = record.person?.name ? `, ${esc(record.person.name.split(/\s+/)[0])}` : '';
-  const savedLine = `<p class="fine" id="save-state">${saved ? 'Your session has been saved. You can close this page.' : 'Saving your session… Please keep this page open.'}</p>`;
+  const savedLine = `<p class="fine" id="save-state">${saved ? 'Your session has been saved.' : 'Saving your session… Please keep this page open.'}</p>`;
   if (online && record.retake?.submittedAt) {
     // both rounds are in
     const next = httpsLink(config.afterRetakeUrl, 'Continue to the last question');
@@ -793,7 +808,9 @@ function showEnd(record, { saved = false, returning = false } = {}) {
       <div class="eyebrow">Study complete</div>
       <h2>Thank you${first}!</h2>
       <p class="lead">${returning ? 'You have already finished both parts of the study.' : `${record.retake.endReason === 'timeout' ? 'The quiz time is over and your answers are in.' : 'Your answers are in.'} You have finished both parts of the study.`} ${next ? 'One last question, please.' : 'We appreciate your time.'}</p>
-      ${next}${savedLine}`, 'end-overlay');
+      <p class="lead">Curious about the Mind Palace? You can try it yourself with a few other articles.</p>
+      ${endActions(next)}${savedLine}`, 'end-overlay');
+    wireEndActions();
     return;
   }
   const closed = quizDone
@@ -811,7 +828,10 @@ function showEnd(record, { saved = false, returning = false } = {}) {
     const today = comeBack ? 'That is everything for today.' : 'That is everything for today. The research team will contact you about the follow-up quiz in two days.';
     showOverlay(`${head}
       <p class="lead">${returning ? (comeBack ? 'You have finished the first part. The follow-up quiz is not open yet.' : 'You have already completed this session, so it cannot be opened again.') : `${closed} ${next ? 'Please continue with the questions.' : today}`}</p>
-      ${next}${comeBack}${savedLine}`, 'end-overlay');
+      ${comeBack}
+      <p class="lead">Until then, you can try the Mind Palace yourself with a few other articles.</p>
+      ${endActions(next)}${savedLine}`, 'end-overlay');
+    wireEndActions();
     return;
   }
   const answered = quizDone ? Object.values(record.quiz.answers || {}).filter((a) => a.trim()).length : 0;
@@ -1054,7 +1074,7 @@ function showReader() {
     <header class="reader-bar">
       <span class="reader-brand">Wikipedia</span>
       <span class="study-timer" title="Reading time left"></span>
-      <button type="button" id="reader-home">Home</button>
+      <button type="button" id="reader-home" title="Leave the study and go to the start page">← Leave study</button>
       <button type="button" id="reader-done">I'm done</button>
     </header>
     <article class="reader-page">
@@ -1065,7 +1085,7 @@ function showReader() {
     </article>`;
   reader.hidden = false;
   hooks.room.renderer.setAnimationLoop(null); // the 3D room is not shown in this condition
-  $('#reader-home').onclick = () => { location.href = location.pathname; };
+  $('#reader-home').onclick = leaveStudy;
   $('#reader-done').onclick = finishEarly;
 
   // restore highlights after a reload

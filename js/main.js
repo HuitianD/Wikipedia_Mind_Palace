@@ -2,7 +2,7 @@ import { Room } from './room.js';
 import { parseTitle, searchTitles, fetchArticle, chunkArticle } from './wiki.js';
 import { THEMES, pickTheme, suggestObjects, explain } from './mapper.js';
 import { OBJECTS, OBJECT_BY_ID } from './catalog.js';
-import { study, bootStudy, log as studyLog, saveStudy, finishEarly } from './study.js';
+import { study, bootStudy, log as studyLog, saveStudy, finishEarly, leaveStudy } from './study.js';
 import { findAnchors } from './anchors.js';
 
 const $ = (s) => document.querySelector(s);
@@ -116,17 +116,21 @@ function renderTopbar() {
 
   if (inStudy()) {
     bar.innerHTML = `
+      <button data-top="home" class="back" title="Leave the study and go to the start page">← Leave study</button>
       <div class="brand">🏛️ <span>Mind Palace</span></div>
       <div class="title"><span class="title-text">${esc(palace.title)}</span>
         <span class="meta">${complete ? `${total} stops` : `${placed}/${total} objects placed`}</span></div>
       <span class="study-timer" title="Reading time left"></span>
-      <nav>${modeButtons}<button data-top="home" title="Return to the start page">Home</button><button data-top="finish">I'm done</button></nav>`;
+      <nav>${modeButtons}<button data-top="finish">I'm done</button></nav>`;
     return;
   }
 
   const themeOptions = Object.entries(THEMES).map(([id, t]) =>
     `<option value="${id}" ${id === palace.theme ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+  // the way back to the start page sits on the left, apart from the buttons that act on this palace
+  const back = MODE === 'explore' && site.explore ? 'Start page' : 'All palaces';
   bar.innerHTML = `
+    <button data-top="new" class="back" title="Leave this palace and go back to the ${back === 'All palaces' ? 'list of ready-made palaces' : 'start page'}">← ${back}</button>
     <div class="brand">🏛️ <span>Mind Palace</span></div>
     <div class="title"><a href="${esc(palace.url)}" target="_blank" rel="noopener">${esc(palace.title)}</a>
       <span class="meta">${complete ? `${total} stops` : `${placed}/${total} objects placed`}</span></div>
@@ -135,7 +139,6 @@ function renderTopbar() {
       ${modeButtons}
       ${complete ? `<button data-top="recall" class="${view.mode === 'recall' ? 'on' : ''}">Recall test</button>` : ''}
       <button data-top="export" title="Download the palace file">Export</button>
-      <button data-top="new" title="Leave this palace and return to the start page">Home</button>
     </nav>`;
 }
 
@@ -147,7 +150,7 @@ $('#topbar').addEventListener('click', (e) => {
   if (act === 'build') goBuild(view.index ?? 0);
   if (act === 'export') exportPalace();
   if (act === 'new') showLanding();
-  if (act === 'home') location.href = location.pathname;
+  if (act === 'home') leaveStudy();
   if (act === 'finish') finishEarly();
 });
 $('#topbar').addEventListener('change', (e) => {
