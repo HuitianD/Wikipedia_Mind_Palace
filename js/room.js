@@ -258,8 +258,9 @@ export class Room {
       const mini = CAND_SIZE / Math.max(b.max.y - b.min.y, 1.6 * rad);   // long, flat objects may be a little wider
       const cy = (b.max.y + b.min.y) / 2;
       obj.position.y = -cy;                 // the middle of the object sits on the ring
-      const turn = new THREE.Group();       // turns the object on its own axis
+      const turn = new THREE.Group();       // holds the object facing the visitor, as it will stand at the stop
       turn.add(obj);
+      turn.rotation.y = Math.atan2(s.view.x, s.view.z) - (obj.userData.faceX ? Math.PI / 2 : 0);
       turn.scale.setScalar(0.001);
       const pad = new THREE.Mesh(
         new THREE.RingGeometry(0.27, 0.31, 40),
@@ -358,7 +359,6 @@ export class Room {
     const c = this.cand;
     if (!c) return;
     const s = this.slots[c.slot];
-    if (c.hot === null && !c.landing && !c.still) c.spin += dt * 0.12;   // hold still while the reader points at one
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     const labels = [];
@@ -382,12 +382,11 @@ export class Room {
         m.holder.visible = m.out < 1;
         continue;
       }
-      const a = m.angle + c.spin;
+      const a = m.angle;   // each keeps its place: the first at the top, then clockwise
       m.holder.position.copy(c.center)
         .addScaledVector(c.right, CAND_RADIUS * Math.cos(a))
         .addScaledVector(c.rise, CAND_RADIUS * Math.sin(a));
       m.holder.position.y += Math.sin(t * 1.4 + m.k * 1.7) * 0.05;
-      m.turn.rotation.y += dt * 0.7;
       m.grow = Math.min(1, m.grow + real / 0.5);
       m.hot += ((c.hot === m.k ? 1 : 0) - m.hot) * Math.min(1, dt * 10);
       m.turn.scale.setScalar(Math.max(0.001, m.mini * easeBack(Math.max(0, m.grow)) * (1 + 0.32 * m.hot)));

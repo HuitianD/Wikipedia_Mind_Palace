@@ -136,7 +136,56 @@ export const OBJECTS = [
   O('barrel', 'Barrel & bottle', '🍷', 'alcohol, drinking, rum, beer and wine, breweries, taverns', 'alcohol drink drunk rum beer ale wine brew whisk tavern liquor'),
 ];
 
-export const OBJECT_BY_ID = Object.fromEntries(OBJECTS.map((o) => [o.id, o]));
+// Objects made for one article: the study's Chasse-galerie palace (models in
+// study-objects.js). They are not part of the kit: the keyword matcher, Claude and the
+// "all objects" list never offer them. Only a palace file that names them shows them.
+// The names say what the object is, never what the text says: no titles, names or dates.
+export const STUDY_OBJECTS = [
+  // stop 1
+  O('century1892', 'Magazine and quill', '📰', 'a magazine with a canoe on its cover, a quill beside it', ''),
+  O('nightrider', 'Rider on a black horse', '🏇', 'a nobleman with a hunting horn galloping over a night cloud', ''),
+  O('emptypew', 'Church pew with a hat', '⛪', 'an empty pew with a hunting hat left on it', ''),
+  O('wolfhowl', 'Howling wolf', '🐺', 'a wolf howling under a crescent moon', ''),
+  O('barkcanoe', 'Bark canoe on a river', '🛶', 'a birch-bark canoe landing in front of onlookers', ''),
+  // stop 2
+  O('sweetheart', 'Portrait and heart', '💟', "a framed portrait of a woman with a heart above it, by candlelight", ''),
+  O('devilpact', 'Devil with a contract', '📜', 'the Devil holding out a sealed contract', ''),
+  O('flyingcrew', 'Flying canoe and crew', '🚣', 'four paddlers in a canoe above a snowy village', ''),
+  O('steeple', 'Canoe by a steeple', '✝️', 'a tiny canoe just missing a church steeple', ''),
+  O('pinecrash', 'Canoe in a pine', '🌲', 'a canoe wedged in a pine, a man out cold below', ''),
+  // stop 3
+  O('hellcanoe', 'Canoe over flames', '🔥', 'a dark canoe floating over fire', ''),
+  O('newyearsky', 'Canoe across the moon', '🌕', 'a canoe crossing the full moon among fireworks', ''),
+  O('axehandle', 'Riders on an axe handle', '🪓', 'four riders on a very long axe handle', ''),
+  O('deviloverboard', 'Devil falling from a canoe', '😈', 'the Devil tumbling out of a canoe', ''),
+  O('twonames', 'Signpost with two boards', '🪧', 'a signpost with a picture on each of its two boards', ''),
+  // stop 4
+  O('sixoclock', 'Alarm clock at sunrise', '⏰', 'an alarm clock in front of the rising sun', ''),
+  O('generousdevil', 'Devil with a gift', '🎁', 'a smiling Devil with a halo, handing over a gift', ''),
+  O('legends1931', 'Red book and bottle', '📕', 'a red book with a clear bottle beside it', ''),
+  O('nightingalebook', 'Nightingale on a book', '🐦', 'a bird singing on top of a blue book', ''),
+  O('storefrontstage', 'Shop-front theatre', '🎭', 'a small theatre behind a striped awning, with trophies', ''),
+  // stop 5
+  O('stamp40', 'Postage stamp', '✉️', 'a giant stamp with a canoe on it', ''),
+  O('logride', 'Log ride', '🪵', 'a log car on a water flume, the Devil on the back seat', ''),
+  O('maudite', 'Bottle of ale', '🍺', 'a bottle with a canoe on its label and a glass of ale', ''),
+  O('starcanoe', 'Canoe spaceship', '🚀', 'a canoe-shaped spaceship', ''),
+  O('ufo', 'Flying saucer', '🛸', 'a flying saucer firing a crooked ray', ''),
+  // stop 6
+  O('projector', 'Film projector', '📽️', 'a projector throwing a picture onto a screen', ''),
+  O('livealbum', 'Record and microphone', '💿', 'a vinyl record behind a stage microphone', ''),
+  O('smilingboot', 'Smiling boot', '🥾', 'a boot with a face', ''),
+  O('metalcover', 'Album sleeve and guitar', '🎸', 'a black album sleeve and a red guitar', ''),
+  O('olympiccanoe', 'Fiddler in a hanging canoe', '🎻', 'a canoe with a fiddler hanging under a flame', ''),
+  // stop 7
+  O('cartoon1996', 'Old television', '📺', 'an old television showing a cartoon', ''),
+  O('radio2001', 'Radio', '📻', 'a cathedral radio with sound waves', ''),
+  O('wildrun', 'Clapperboard', '🎬', 'a clapperboard and a film reel', ''),
+  O('directorchair', "Director's chair", '🪑', "a director's chair with a megaphone and a script", ''),
+  O('soulpepper', 'Pepper on stage', '🌶️', 'a singing pepper on a small stage', ''),
+];
+
+export const OBJECT_BY_ID = Object.fromEntries([...OBJECTS, ...STUDY_OBJECTS].map((o) => [o.id, o]));
 
 // Palace settings. The architecture for each id is built in settings.js; this is
 // the plain-data side: the name shown in the UI, the description Claude reads when
@@ -171,3 +220,20 @@ export const THEMES = {
     bg: '#cfcac0',
   },
 };
+
+// A setting made for the study article (built in settings.js as `camp`). Like the study
+// objects it is not offered anywhere else: Claude and the keyword matcher only choose
+// from THEMES, and the Setting menu lists it only for a palace that already uses it.
+export const STUDY_THEMES = {
+  camp: {
+    id: 'camp',
+    name: 'Timber Camp',
+    route: 'down the frozen river, from the camp towards the lights of Montreal',
+    desc: "a timber camp by the frozen Gatineau River on New Year's Eve: a log shanty, pines, lanterns and the lights of Montreal on the horizon",
+    keywords: [],
+    accent: '#ffcf8a',
+    bg: '#0f1a33',
+  },
+};
+
+export const THEME_BY_ID = { ...THEMES, ...STUDY_THEMES };

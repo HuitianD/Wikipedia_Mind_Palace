@@ -37,7 +37,7 @@ yourself it has three modes, switched at the top of the start page:
 | `/?study` | **Study session mode** (see below): what participants open |
 | `/?study=admin` | the research team's page: everyone who signed in, downloads |
 | `/?study=local` | a study session kept in this browser only (no database) |
-| `/gallery.html` | all 113 objects in the kit, for checking models |
+| `/gallery.html` | all 113 objects in the kit, for checking models (`?set=study` for the study objects) |
 
 ## How a palace is made
 
@@ -69,9 +69,33 @@ Claude picks the setting from the article. The reader can change it from the top
 move with it. To add a setting, write one builder function in `js/settings.js` and one entry in `THEMES`
 in `js/catalog.js`.
 
+Study setting: the study runs in the Grand Library, on purpose. A room that shows the article's own
+scenery would be a second thing that differs from ordinary reading, next to the objects, so the place is
+kept neutral. A setting built from the story does exist: the Timber Camp (`camp` in `js/settings.js`, listed
+under `STUDY_THEMES` in `js/catalog.js`), a camp by the frozen Gatineau River on New Year's Eve with the
+stops on both banks. It is not used in the study and is not offered for other articles; a palace file with
+`"theme": "camp"` opens it, which is how to show it in a demo.
+
 Object kit: `js/catalog.js` holds names, descriptions (what Claude reads) and keywords (for the fallback).
 `js/objects.js` builds the 3D models from primitives, so no asset files are needed. To add an object, add
 one line to each file.
+
+Study objects: the study article does not use the kit. Each of its 7 stops offers 5 objects that were
+designed for that part of the text. Their models are in `js/study-objects.js` and their names in
+`STUDY_OBJECTS` in `js/catalog.js`. Three rules keep them fair to the comparison with ordinary reading:
+
+- **Objects only.** Nothing is written on them: no words, numbers or dates. Their names say what the object
+  is ("Clapperboard"), not what the text says, and there is no hook sentence. An object can remind the reader
+  of the text but cannot show it to them again.
+- **They follow the text in order.** In `data/palaces/chasse-galerie.json` every object has
+  `sentences: [first, last]`, a run of sentences counted from 1. The five runs of a stop cover all of its
+  text with no gaps, so no sentence is singled out as more important than another.
+- **Fixed places.** Around a stop the objects do not turn or travel: the first one is at the top, the others
+  follow clockwise. (This holds for every palace, not only the study.)
+
+They are not part of the kit: Demo, Explore, Claude and the "all objects" list never offer them. See them at
+`/gallery.html?set=study` (add `&focus=<id>` for one by itself). The practice round follows the same rules
+with kit objects.
 
 ## Ready-made articles
 
@@ -197,9 +221,10 @@ What keeps the two conditions comparable:
 - **Same text.** Both conditions are built from the same pre-built palace file
   (`data/palaces/chasse-galerie.json`). The control page shows exactly the palace's text (no images in
   either condition). All 8 quiz answers are present.
-- **Same suggestions and setting for everyone.** Claude runs once at build time, not per participant:
-  `npm run build-palace -- "Chasse-galerie"` (uses `ANTHROPIC_API_KEY`). The current file holds Claude's
-  suggestions and is set to the Grand Library. Don't rebuild it once the study has started.
+- **Same suggestions and setting for everyone.** Nothing is generated per participant. The palace file
+  holds five hand-made objects for each stop (see "Study objects" above) and is set to the Grand Library
+  (see "Study setting" above). Don't run `npm run build-palace -- "Chasse-galerie"` on it: that would
+  replace them with Claude's picks from the kit. Don't change the file once the study has started.
 - **Same quiz, no extra practice.** Both conditions get the same memory quiz after the reading. The
   palace's own self-recall test is hidden in study mode (it would be extra retrieval practice the control
   group doesn't get), and there are no outbound links.

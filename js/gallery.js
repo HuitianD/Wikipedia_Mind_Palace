@@ -2,7 +2,12 @@
 // Handy for checking models after editing objects.js. Walk with W A S D, drag to look.
 import * as THREE from 'three';
 import { Room } from './room.js';
-import { OBJECTS, buildObject } from './objects.js';
+import { OBJECTS as KIT, buildObject } from './objects.js';
+import { STUDY_OBJECTS } from './catalog.js';
+
+// gallery.html?set=study shows the objects made for the study article instead of the kit
+const studySet = new URLSearchParams(location.search).get('set') === 'study';
+const OBJECTS = studySet ? STUDY_OBJECTS : KIT;
 
 const room = new Room(document.querySelector('#scene'));
 room.setTheme({ id: 'studio', accent: '#888888', bg: '#bfb9ad' });
@@ -27,17 +32,17 @@ function label(text) {
   return s;
 }
 
-const cols = 13;
-const gap = 1.18;
+const cols = studySet ? 5 : 13;
+const gap = studySet ? 2.1 : 1.18;
 OBJECTS.forEach((o, i) => {
   const obj = buildObject(o.id);
   if (obj.userData.faceX) obj.rotation.y = -Math.PI / 2;
   const x = (i % cols - (cols - 1) / 2) * gap;
   const z = (Math.floor(i / cols) - 4) * gap;
   obj.position.set(x, 0, z);
-  obj.scale.setScalar(0.62);
+  obj.scale.setScalar(studySet ? 0.8 : 0.62);
   const l = label(o.name);
-  l.position.set(x, 1.45, z + 0.3);
+  l.position.set(x, studySet ? 1.95 : 1.45, z + 0.3);
   room.scene.add(obj, l);
   // let room.js animate spins/floats as if each object sat in a slot
   room.slots.push({ pos: new THREE.Vector3(x, 0, z), group: obj, marker: { visible: false }, object: obj });
@@ -50,9 +55,11 @@ const focus = new URLSearchParams(location.search).get('focus');
 if (focus) {
   const i = OBJECTS.findIndex((o) => o.id === focus);
   if (i >= 0) {
+    // the study objects are large scenes: show the one asked for by itself
+    if (studySet) room.slots.forEach((sl, k) => { sl.group.visible = k === i; });
     const x = (i % cols - (cols - 1) / 2) * gap;
     const z = (Math.floor(i / cols) - 4) * gap;
-    room.flyTo(new THREE.Vector3(x + 0.6, 1.2, z + 1.5), new THREE.Vector3(x, 0.5, z), 0.01);
+    room.flyTo(new THREE.Vector3(x + (studySet ? 0.9 : 0.6), studySet ? 1.5 : 1.2, z + (studySet ? 2.6 : 1.5)), new THREE.Vector3(x, studySet ? 0.75 : 0.5, z), 0.01);
   }
 }
 window.galleryRoom = room;

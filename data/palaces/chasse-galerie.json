@@ -6,11 +6,11 @@
   "retrieved": "2026-11-22",
   "license": "Article text from Wikipedia, CC BY-SA 4.0",
   "theme": "library",
-  "themeReason": "Set by hand when the settings were redesigned: a folktale best known from its written versions fits the library.",
+  "themeReason": "Set by hand: a neutral room for the study, so that the place itself shows nothing from the article.",
   "suggestedBy": {
-    "source": "claude",
-    "model": "claude-opus-5-5",
-    "at": "2026-11-22T01:43:18.870Z"
+    "source": "designed",
+    "at": "2026-12-02T00:41:04.012Z",
+    "note": "Objects made by hand for this article (js/study-objects.js). At each stop they follow the text in order: `sentences` is the run of sentences an object stands for, counted from 1 as the app splits them."
   },
   "createdAt": "2026-11-22T01:43:18.872Z",
   "chunks": [
@@ -35,24 +35,44 @@
       ],
       "suggestions": [
         {
-          "id": "horse",
-          "why": "Rocking horse: galloping horses chase the nobleman Gallery through the night skies forever."
+          "id": "century1892",
+          "why": "",
+          "sentences": [
+            1,
+            3
+          ]
         },
         {
-          "id": "chapel",
-          "why": "Chapel: Gallery skipped Sunday mass to hunt, and was condemned for it."
+          "id": "nightrider",
+          "why": "",
+          "sentences": [
+            4,
+            4
+          ]
         },
         {
-          "id": "bow",
-          "why": "Bow: the rich nobleman Gallery loved hunting more than attending mass."
+          "id": "emptypew",
+          "why": "",
+          "sentences": [
+            5,
+            5
+          ]
         },
         {
-          "id": "newspaper",
-          "why": "Newspapers: Beaugrand's version appeared in The Century Magazine in August 1892."
+          "id": "wolfhowl",
+          "why": "",
+          "sentences": [
+            6,
+            6
+          ]
         },
         {
-          "id": "ship",
-          "why": "Model ship: French settlers merged Gallery's tale with a First Nations flying canoe legend."
+          "id": "barkcanoe",
+          "why": "",
+          "sentences": [
+            7,
+            8
+          ]
         }
       ],
       "objectId": null
@@ -71,24 +91,44 @@
       ],
       "suggestions": [
         {
-          "id": "canoe",
-          "why": "Flying canoe: voyageurs paddle through the air to sweethearts 500 kilometres away."
+          "id": "sweetheart",
+          "why": "",
+          "sentences": [
+            1,
+            2
+          ]
         },
         {
-          "id": "barrel",
-          "why": "Barrel: the drunken navigator swears, breaking the pact after promising no rum."
+          "id": "devilpact",
+          "why": "",
+          "sentences": [
+            3,
+            6
+          ]
         },
         {
-          "id": "pine",
-          "why": "Pine tree: the bewitched canoe crashes into a tall pine, knocking men unconscious."
+          "id": "flyingcrew",
+          "why": "",
+          "sentences": [
+            7,
+            13
+          ]
         },
         {
-          "id": "cake",
-          "why": "Tiered cake: the men dance at New Year's Eve festivities with their sweethearts."
+          "id": "steeple",
+          "why": "",
+          "sentences": [
+            14,
+            18
+          ]
         },
         {
-          "id": "bell",
-          "why": "Bell: they must never touch the cross on any church steeple."
+          "id": "pinecrash",
+          "why": "",
+          "sentences": [
+            19,
+            20
+          ]
         }
       ],
       "objectId": null
@@ -107,24 +147,44 @@
       ],
       "suggestions": [
         {
-          "id": "trident",
-          "why": "Devil's pitchfork: some versions sentence the men to fly the canoe through Hell."
+          "id": "hellcanoe",
+          "why": "",
+          "sentences": [
+            1,
+            2
+          ]
         },
         {
-          "id": "axe",
-          "why": "Axe: in the Acadian version, an axe handle stretches to carry all riders."
+          "id": "newyearsky",
+          "why": "",
+          "sentences": [
+            3,
+            3
+          ]
         },
         {
-          "id": "moon",
-          "why": "Moon globe: the men appear in the sky every New Year's Eve."
+          "id": "axehandle",
+          "why": "",
+          "sentences": [
+            4,
+            6
+          ]
         },
         {
-          "id": "key",
-          "why": "Giant key: in nearly every version the men escape Lucifer's terms."
+          "id": "deviloverboard",
+          "why": "",
+          "sentences": [
+            7,
+            7
+          ]
         },
         {
-          "id": "bookshelf",
-          "why": "Bookshelf: in English it's called 'The Canoe' or 'The Wild Hunt Bewitched'."
+          "id": "twonames",
+          "why": "",
+          "sentences": [
+            8,
+            9
+          ]
         }
       ],
       "objectId": null
@@ -143,24 +203,44 @@
       ],
       "suggestions": [
         {
-          "id": "clock",
-          "why": "Grandfather clock: the loggers must return before six o'clock next morning."
+          "id": "sixoclock",
+          "why": "",
+          "sentences": [
+            1,
+            4
+          ]
         },
         {
-          "id": "masks",
-          "why": "Theatre masks: a 2015 Toronto musical version won two Dora Awards."
+          "id": "generousdevil",
+          "why": "",
+          "sentences": [
+            5,
+            5
+          ]
         },
         {
-          "id": "storybook",
-          "why": "Storybook: Woodley's 1931 Legends of French Canada retells the tale."
+          "id": "legends1931",
+          "why": "",
+          "sentences": [
+            6,
+            11
+          ]
         },
         {
-          "id": "typewriter",
-          "why": "Typewriter: J.E. LeRossignol wrote The Flying Canoe in English in 1929."
+          "id": "nightingalebook",
+          "why": "",
+          "sentences": [
+            12,
+            14
+          ]
         },
         {
-          "id": "trophy",
-          "why": "Trophy: the musical also won two Toronto Theatre Critics Awards."
+          "id": "storefrontstage",
+          "why": "",
+          "sentences": [
+            15,
+            17
+          ]
         }
       ],
       "objectId": null
@@ -179,24 +259,44 @@
       ],
       "suggestions": [
         {
-          "id": "postbox",
-          "why": "Post box: a Canadian 40¢ stamp of the Witched Canoe was issued in 1991."
+          "id": "stamp40",
+          "why": "",
+          "sentences": [
+            1,
+            1
+          ]
         },
         {
-          "id": "ferris",
-          "why": "Ferris wheel: La Ronde's log ride La Pitoune had a 'devil-seat' at the back."
+          "id": "logride",
+          "why": "",
+          "sentences": [
+            2,
+            5
+          ]
         },
         {
-          "id": "barrel",
-          "why": "Barrel: Unibroue's Maudite ale uses the legend on its label."
+          "id": "maudite",
+          "why": "",
+          "sentences": [
+            6,
+            6
+          ]
         },
         {
-          "id": "rocket",
-          "why": "Rocket: Dickson's spaceship 'la Chasse Gallerie' is flung hundreds of light-years away."
+          "id": "starcanoe",
+          "why": "",
+          "sentences": [
+            7,
+            8
+          ]
         },
         {
-          "id": "robot",
-          "why": "Robot: aliens attack the French-Canadian spaceman in Dickson's novelette 'The Immortal'."
+          "id": "ufo",
+          "why": "",
+          "sentences": [
+            9,
+            11
+          ]
         }
       ],
       "objectId": null
@@ -215,24 +315,44 @@
       ],
       "suggestions": [
         {
-          "id": "torch",
-          "why": "Olympic torch: at Vancouver 2010's opening, a canoe with a fiddler descended."
+          "id": "projector",
+          "why": "",
+          "sentences": [
+            1,
+            1
+          ]
         },
         {
-          "id": "fiddle",
-          "why": "Fiddle: fiddler Colin Maier was lowered from the ceiling in a canoe."
+          "id": "livealbum",
+          "why": "",
+          "sentences": [
+            2,
+            3
+          ]
         },
         {
-          "id": "microphone",
-          "why": "Microphone: Claude Dubois sings 'Chasse Galerie' on his 1992 live album."
+          "id": "smilingboot",
+          "why": "",
+          "sentences": [
+            4,
+            5
+          ]
         },
         {
-          "id": "guitar",
-          "why": "Guitar: folk metal band Blackguard put the flying canoe on their 2009 cover."
+          "id": "metalcover",
+          "why": "",
+          "sentences": [
+            6,
+            8
+          ]
         },
         {
-          "id": "easel",
-          "why": "Easel: the Flying Canoe appears in Frédéric Back's 1981 animated film Crac."
+          "id": "olympiccanoe",
+          "why": "",
+          "sentences": [
+            9,
+            10
+          ]
         }
       ],
       "objectId": null
@@ -251,24 +371,44 @@
       ],
       "suggestions": [
         {
-          "id": "filmcamera",
-          "why": "Film camera: Wild Run: The Legend, the first feature film, released 2016."
+          "id": "cartoon1996",
+          "why": "",
+          "sentences": [
+            1,
+            1
+          ]
         },
         {
-          "id": "radio",
-          "why": "Vintage radio: C'est la Vie retold the story on 28 December 2001."
+          "id": "radio2001",
+          "why": "",
+          "sentences": [
+            2,
+            2
+          ]
         },
         {
-          "id": "campfire",
-          "why": "Campfire: storyteller Marylyn Peringer narrated the radio retelling."
+          "id": "wildrun",
+          "why": "",
+          "sentences": [
+            3,
+            3
+          ]
         },
         {
-          "id": "masks",
-          "why": "Theatre masks: Tyrone Savage's stage play was produced by Soulpepper in 2016."
+          "id": "directorchair",
+          "why": "",
+          "sentences": [
+            4,
+            4
+          ]
         },
         {
-          "id": "tv",
-          "why": "Television: Robert Doucet directed the 1996 animated Legend of the Flying Canoe."
+          "id": "soulpepper",
+          "why": "",
+          "sentences": [
+            5,
+            5
+          ]
         }
       ],
       "objectId": null

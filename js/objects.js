@@ -4,6 +4,7 @@
 // roughly 1–2 units tall; room.js scales them up a little.
 import * as THREE from 'three';
 import { OBJECTS, OBJECT_BY_ID } from './catalog.js';
+import { studyBuilders } from './study-objects.js';
 
 export { OBJECTS, OBJECT_BY_ID };
 
@@ -1080,6 +1081,9 @@ const BUILDERS = {
     cyl(0.02, 0.02, 0.06, '#2f5a2a', 0.05, 1.14, 0.02), cyl(0.04, 0.025, 0.1, '#dff4ff', -0.12, 0.87, -0.08, glass), cyl(0.04, 0.04, 0.05, '#8c1a2a', -0.12, 0.88, -0.08),
   ),
 };
+
+// the objects made for the study article (study-objects.js), built from the same blocks
+Object.assign(BUILDERS, studyBuilders({ mesh, box, cyl, tube, sph, ball, cone, tor, oct, dod, glow, metal, gold, glass, PI, rng, G, at, plinth, table, pole }));
 
 export function buildObject(id) {
   const build = BUILDERS[id] || BUILDERS.tree;

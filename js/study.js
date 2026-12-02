@@ -505,7 +505,7 @@ function showPalaceIntro(k) {
 
 const PRACTICE_STEPS = [
   { key: 'read', title: 'Read this part', body: 'The text on the right is one part of a short practice article. In the real session, every part of the article sits at one stop, like this one.', button: 'I have read it' },
-  { key: 'point', title: 'Point at a floating object', body: 'A few objects float around the stop. Move your pointer over one of them, or over its name below the text. The sentence it stands for lights up in the text.', wait: 'Point at an object to go on' },
+  { key: 'point', title: 'Point at a floating object', body: 'A few objects float around the stop. They follow the text in order: the first one is at the top, then clockwise. Move your pointer over one of them, or over its name below the text. The part it stands for lights up in the text.', wait: 'Point at an object to go on' },
   { key: 'place', title: 'Click one to set it down', body: 'Choose the object that will best remind <em>you</em> of this part, and click it. From now on that object is the landmark for this text.', wait: 'Place an object to go on' },
   { key: 'second', title: 'Now the next stop', body: 'The path has moved on to stop 2. Read its text, then match an object to it and set it down too.', wait: 'Place the second object to go on' },
   { key: 'review', title: 'Click an object to reread', body: 'Every stop has its object now. Click one of the two objects standing in the room: its text opens again. This is how you go back over what you read.', wait: 'Click an object in the room to go on' },

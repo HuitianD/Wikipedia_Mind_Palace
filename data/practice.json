@@ -6,7 +6,9 @@
   "practice": true,
   "license": "Practice text written for this study. Not from Wikipedia, and not part of the study.",
   "theme": "library",
-  "suggestedBy": { "source": "practice" },
+  "suggestedBy": {
+    "source": "practice"
+  },
   "chunks": [
     {
       "id": "p0",
@@ -21,10 +23,30 @@
         }
       ],
       "suggestions": [
-        { "id": "mountain", "why": "A large deposit of pure graphite lies in the hills of Borrowdale." },
-        { "id": "dog", "why": "Local shepherds mark their sheep with the dark, greasy mineral." },
-        { "id": "tree", "why": "Graphite glued into a strip of wood: the wooden pencil is born." },
-        { "id": "magnifier", "why": "The pencil began with a discovery in England in the 1500s." }
+        {
+          "id": "mountain",
+          "why": "",
+          "sentences": [
+            1,
+            1
+          ]
+        },
+        {
+          "id": "dog",
+          "why": "",
+          "sentences": [
+            2,
+            2
+          ]
+        },
+        {
+          "id": "tree",
+          "why": "",
+          "sentences": [
+            3,
+            4
+          ]
+        }
       ],
       "objectId": null
     },
@@ -41,10 +63,30 @@
         }
       ],
       "suggestions": [
-        { "id": "campfire", "why": "The mixture of graphite and clay is baked in a kiln." },
-        { "id": "flask", "why": "The French inventor Conté mixed powdered graphite with clay in 1795." },
-        { "id": "scales", "why": "More clay gives a harder, lighter line; more graphite a softer, darker line." },
-        { "id": "chalkboard", "why": "The letters H and B stand for hard and black." }
+        {
+          "id": "flask",
+          "why": "",
+          "sentences": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "scales",
+          "why": "",
+          "sentences": [
+            3,
+            3
+          ]
+        },
+        {
+          "id": "chalkboard",
+          "why": "",
+          "sentences": [
+            4,
+            4
+          ]
+        }
       ],
       "objectId": null
     }

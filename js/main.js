@@ -1,9 +1,9 @@
 import { Room } from './room.js';
 import { parseTitle, searchTitles, fetchArticle, chunkArticle } from './wiki.js';
 import { THEMES, pickTheme, suggestObjects, explain } from './mapper.js';
-import { OBJECTS, OBJECT_BY_ID } from './catalog.js';
+import { OBJECTS, OBJECT_BY_ID, THEME_BY_ID } from './catalog.js';
 import { study, bootStudy, log as studyLog, saveStudy, finishEarly, leaveStudy, notice as studyNotice } from './study.js';
-import { findAnchors } from './anchors.js';
+import { findAnchors, sentences } from './anchors.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -80,6 +80,37 @@ function markedPara(p, marks) {
   return `<p>${html}${esc(p.slice(pos))}</p>`;
 }
 
+/**
+ * Marks for candidates that stand for a run of sentences (`sentences: [first, last]`,
+ * counted from 1 through the whole stop). A run is lit as one piece per paragraph, up to
+ * where the next sentence starts, so the runs of a stop cover its text without gaps.
+ */
+function runMarks(paragraphs, list) {
+  const all = [];   // every sentence of the stop: its paragraph and where it starts there
+  paragraphs.forEach((para, pi) => {
+    let from = 0;
+    for (const sen of sentences(para)) {
+      const at = para.indexOf(sen, from);
+      all.push({ pi, at });
+      from = at + sen.length;
+    }
+  });
+  const marks = [];
+  list.forEach((c, k) => {
+    if (!c.sentences) return;
+    const [first, last] = c.sentences;
+    paragraphs.forEach((para, pi) => {
+      const mine = all.map((sen, n) => ({ ...sen, n })).filter((sen) => sen.pi === pi && sen.n + 1 >= first && sen.n + 1 <= last);
+      if (!mine.length) return;
+      const startsPara = !all[mine[0].n - 1] || all[mine[0].n - 1].pi !== pi;
+      const next = all[mine[mine.length - 1].n + 1];
+      const piece = para.slice(startsPara ? 0 : mine[0].at, next && next.pi === pi ? next.at : para.length).trim();
+      if (piece) marks.push({ sentence: piece, ks: [k] });
+    });
+  });
+  return marks;
+}
+
 function chunkHtml(chunk, expanded, marks = []) {
   let lastSection = null;
   const body = chunk.parts.map((p) => {
@@ -137,7 +168,8 @@ function renderTopbar() {
     return;
   }
 
-  const themeOptions = Object.entries(THEMES).map(([id, t]) =>
+  // a palace with a setting of its own (the study article) keeps it in the list
+  const themeOptions = Object.entries(THEMES[palace.theme] ? THEMES : { ...THEMES, [palace.theme]: THEME_BY_ID[palace.theme] }).map(([id, t]) =>
     `<option value="${id}" ${id === palace.theme ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   // the way back to the start page sits on the left, apart from the buttons that act on this palace
   const back = MODE === 'explore' && site.explore ? 'Start page' : 'All palaces';
@@ -169,7 +201,7 @@ $('#topbar').addEventListener('change', (e) => {
   if (e.target.id !== 'theme-select') return;
   palace.theme = e.target.value;
   palace.themeReason = null;
-  room.setTheme(THEMES[palace.theme]);
+  room.setTheme(THEME_BY_ID[palace.theme]);
   room.setPathVisible(true);
   // the stops moved with the building: point the camera at the right place again
   if (view.mode === 'build') { syncCandidates(); room.focusSlot(view.index, undefined, true); }
@@ -225,7 +257,7 @@ function renderLandingMode() {
     note.hidden = false;
   }
   $('#landing-lead').textContent = explore
-    ? 'Turn any Wikipedia article into a room. Claude suggests the setting and an object for each section; you choose, and retrace the path later to remember it.'
+    ? 'Turn any Wikipedia article into a room. A theme and objects will be generated according to the article; you choose, and retrace the path later to remember it.'
     : 'Turn a Wikipedia article into a room. Each section becomes an object you choose, placed along a path. Retrace the path later to remember it. Pick an article below to try it.';
   $('#search-form').hidden = !explore;
   $('#open-file').hidden = !explore;
@@ -299,7 +331,7 @@ async function openReady(entry) {
     const res = await fetch(entry.file, { cache: 'no-cache' });
     if (!res.ok) return false;
     const p = await res.json();
-    if (!Array.isArray(p.chunks) || !p.chunks.length || !THEMES[p.theme]) return false;
+    if (!Array.isArray(p.chunks) || !p.chunks.length || !THEME_BY_ID[p.theme]) return false;
     p.chunks.forEach((c) => { c.objectId = null; });
     loadPalace({ ...p, ready: true, createdAt: new Date().toISOString(), recallSessions: [] });
     return true;
@@ -321,7 +353,7 @@ async function buildFromArticle(getArticle) {
     if (!chunks.length) throw new Error('That article has no readable sections.');
 
     await siteReady;
-    setLoading(site.claude ? 'Asking Claude to pick a theme and objects…' : 'Matching objects to each section…');
+    setLoading(site.claude ? 'Picking up theme and objects…' : 'Matching objects to each section…');
     let theme;
     let themeReason = null;
     let perChunk;
@@ -377,7 +409,7 @@ const startSample = () => startFromTitle('Honey bee');
 readyPalaces().then((list) => {
   if (!list.length) return;
   $('#ready-list').innerHTML = list.map((p) =>
-    `<button type="button" data-ready="${esc(p.title)}" title="${esc(THEMES[p.theme]?.name || '')}, ${p.stops} stops">${esc(p.title)}</button>`).join('');
+    `<button type="button" data-ready="${esc(p.title)}" title="${esc(THEME_BY_ID[p.theme]?.name || '')}, ${p.stops} stops">${esc(p.title)}</button>`).join('');
   $('#ready').hidden = false;
 });
 $('#ready-list').addEventListener('click', (e) => {
@@ -438,7 +470,7 @@ function previewPalace(p) {
   hideCandidates();
   palace = p;
   $('#landing').hidden = true;
-  room.setTheme(THEMES[p.theme] || THEMES.library);
+  room.setTheme(THEME_BY_ID[p.theme] || THEMES.library);
   room.setSlotCount(p.chunks.length);
   p.chunks.forEach((c, i) => room.placeObject(i, c.objectId, false));
   room.setPathVisible(true);
@@ -475,7 +507,7 @@ function optionsFor(i) {
   const chunk = palace.chunks[i];
   const used = usedIds(i);
   const stored = (chunk.suggestions || []).filter((s) => s && typeof s === 'object' && OBJECT_BY_ID[s.id]);
-  const opts = stored.filter((s) => !used.has(s.id)).map((s) => ({ id: s.id, why: s.why }));
+  const opts = stored.filter((s) => !used.has(s.id)).map((s) => ({ id: s.id, why: s.why, sentences: s.sentences }));
   if (opts.length < 3) {
     const taken = new Set([...used, ...opts.map((o) => o.id)]);
     for (const m of suggestObjects(chunk, taken)) {
@@ -520,7 +552,7 @@ function syncCandidates() {
   cands = candidatesFor(view.index);
   room.showCandidates(view.index, cands.map((c) => c.id));
   labelLayer.innerHTML = cands.map((c, k) =>
-    `<div class="cand-label" data-k="${k}"><b>${esc(c.name)}</b><span>${esc(c.why || '')}</span></div>`).join('');
+    `<div class="cand-label" data-k="${k}"><b>${esc(c.name)}</b>${c.why ? `<span>${esc(c.why)}</span>` : ''}</div>`).join('');
   labelEls = [...labelLayer.children];
   labelLayer.hidden = false;
   applyHot(room.cand?.hot ?? null);
@@ -597,12 +629,12 @@ function renderBuild() {
   // which sentence each candidate stands for (several can share one)
   const shown = chunk.parts.flatMap((p) => (view.expanded ? p.full : p.text).split(/\n+/).filter(Boolean));
   const bySentence = new Map();
-  findAnchors(shown, list.map((c) => c.why)).forEach((sentence, k) => {
+  findAnchors(shown, list.map((c) => (c.sentences ? null : c.why))).forEach((sentence, k) => {
     if (!sentence) return;
     if (!bySentence.has(sentence)) bySentence.set(sentence, []);
     bySentence.get(sentence).push(k);
   });
-  const marks = [...bySentence].map(([sentence, ks]) => ({ sentence, ks }));
+  const marks = [...bySentence].map(([sentence, ks]) => ({ sentence, ks })).concat(runMarks(shown, list));
 
   openPanel(`
     <div class="panel-head"><span class="step">Stop ${i + 1} of ${palace.chunks.length}</span></div>
@@ -613,7 +645,9 @@ function renderBuild() {
       ${here ? `<p class="placed"><span class="icon">${here.icon}</span> <b>${esc(here.name)}</b> stands at this stop. Pick another object to swap it.</p>` : ''}
       <p class="picker-sub">${list.length} objects are floating around stop ${i + 1} in the room. Point at one to see which part of the text it stands for, then click it to set it down. Pick the one that best reminds <em>you</em> of this section. ${byClaude
         ? 'Claude suggested them from the text; they are only ideas.'
-        : 'They were matched to words in the text.'}</p>
+        : palace.suggestedBy?.source === 'designed'
+          ? 'They follow the text in order: the first one is at the top, then clockwise.'
+          : 'They were matched to words in the text.'}</p>
       <div class="chips">${list.map((c, k) => `<button class="chip" data-obj="${c.id}" data-rank="${c.rank}" data-k="${k}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
       <button class="link" data-act="all">${view.showAll ? 'Hide other objects' : `Show all objects (${others.length} more)`}</button>
       ${view.showAll ? `<div class="choices grid">${others.map(choice).join('')}</div>` : ''}
