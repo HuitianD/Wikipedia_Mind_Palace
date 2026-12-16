@@ -265,3 +265,12 @@ study, set `MONGODB_URI` and `STUDY_ADMIN_KEY` in the Vercel project's environme
 `https://<project>.vercel.app/lib/study-quiz.js` does not show them.
 
 Article text from Wikipedia under CC BY-SA 4.0.
+
+---
+## User Study
+To assess our interface's ability to aid immediate recall and long-term retention, we conducted a user study comparing two conditions:  
+Wikipedia Mind Palace (n=9) vs. Standard Wikipedia Article (n=11).
+
+The full user study design and links to the user study surveys can be found here: `user_study/user_study_design.pdf`  
+
+Resulting data is in `user_study/Data` and analysis in `user_study/wiki_mind_palace.ipynb`
