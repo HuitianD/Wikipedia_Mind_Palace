@@ -23,7 +23,8 @@ The start page has two modes, the same on the deployed site and on your own comp
   (Chasse-galerie) and 15-minute timer that Mind Palace participants had, then a short page on what they did
   next. No sign-in, no Claude, no cost, and nothing is recorded.
 - **Explore** (`/?explore`): any Wikipedia article, with Claude suggesting the objects. It asks
-  for a user ID and password first, because Claude costs money (see "Sign-in for Explore").
+  for a user ID and password first, because Claude costs money (see "Sign-in for Explore"). Below the search
+  box are four recommended articles, short ones that cost less; a click copies the Wikipedia link.
 
 The **Study session** (`/?study`), the version that real participants used, with sign-in and logging, still works for anyone with the
 link, but the start page does not mention it.
@@ -110,15 +111,15 @@ objects instead.
    content script that adds an “Open in Mind Palace” button on Wikipedia pages.
 2. **Split it into chunks.** The text is cut at Wikipedia's own section headings. Sections that are not
    content (References, See also…) are dropped, short ones are merged with their neighbour, and there are at
-   most 8 chunks, one per stop. Long sections are shortened to their first sentences, with the full text one
-   click away. (The study article is never shortened: its long sections are split between paragraphs.)
-3. **Claude shortlists objects.** The server (`api/suggest.js`, `lib/palace-ai.js`, model `claude-opus-5-5`)
-   sends the chunks as the reader sees them, so every object stands for something on the page. They go out
-   three at a time in parallel requests, which takes about 20 seconds for a whole article. The API key stays
-   on the server. Missing objects are then drawn in the background.
+   most 8 chunks, one per stop. Sections much longer than the others are split between paragraphs. Nothing is
+   shortened: every stop shows its whole text, so a very long article has a lot to read at each stop.
+3. **Claude shortlists objects.** The server (`api/suggest.js`, `lib/palace-ai.js`, model `claude-haiku-5-5`)
+   sends the whole text of every chunk, so an object can come from any part of it. Each chunk is its
+   own request and they run at the same time, which takes about 20 seconds for a whole article. The API key stays on the
+   server. Missing objects are then drawn in the background.
 4. **The reader builds.** At each stop the objects float in the order of the text, clockwise from the top.
-   Pointing at one shows its hook and lights up the sentence it stands for (`js/anchors.js` matches the two
-   by shared words). Clicking it sets it down. The reader can also pick any other object from the kit, and
+   Pointing at one shows its hook and lights up the sentence it stands for (Claude quotes how
+   that sentence begins; `js/anchors.js` finds it in the text). Clicking it sets it down. The reader can also pick any other object from the kit, and
    each object is used only once per room.
 5. **The reader revisits.** The stops run clockwise from the left of the entrance, in the order of the
    article, joined by a dotted path (`js/room.js`). The reader can take a guided tour, walk freely, or
@@ -153,8 +154,9 @@ with kit objects.
 - **On the deployed site:** in the MongoDB collection `drawn_objects`, next to the study's collections but
   separate from them. Without `MONGODB_URI` the site still draws, but forgets the drawings.
 
-A palace file (*Export*) carries the drawings it uses, so it opens anywhere. A new article costs very roughly
-$0.40 in API credit, mostly for the drawings, and less as more objects can be reused.
+A palace file (*Export*) carries the drawings it uses, so it opens anywhere. A new article costs roughly
+$0.03 in API credit, for reading the text and for the drawings, and less as more objects can be reused. To use
+another model, set `MIND_PALACE_MODEL`: Claude Opus 5.5 draws more finely, but costs about 20 times as much.
 
 ## Ready-made articles
 
@@ -166,21 +168,17 @@ one palace listed in `data/palaces/index.json`, and the one Experiment opens (se
 
 Nine more are kept in the project but not shown: Black hole, Great Wall of China, Honey bee, Jazz, Leonardo
 da Vinci, Photosynthesis, Roman Empire, Solar System, Volcano. `.vercelignore` keeps their files off the
-site. To look at one, sign in to Explore and use *Open a palace file*. (For these Claude read the
-full sections, so an object's sentence may be missing from the short version; then *Read the full section*
-lights up instead.) To put one on the site (at `/?article=…`), add its file
+site. To look at one, sign in to Explore and use *Open a palace file*. To put one on the site (at `/?article=…`), add its file
 name to `READY` in `scripts/build-palace.mjs`, run `npm run build-palace -- --index`, and add a
 `!data/palaces/<file>` line to `.vercelignore`.
 
-To build another (uses `ANTHROPIC_API_KEY`, one Claude call):
+To build another (uses `ANTHROPIC_API_KEY`):
 
 ```bash
-npm run build-palace -- "Octopus" --explore
+npm run build-palace -- "Octopus"
 ```
 
-`--explore` chunks the article the way the live app does (long sections trimmed, full text one click
-away). Without it the text is kept complete, which is what the study article uses. An existing file is
-not replaced unless you pass `--force`; never do that to the study article once the study has started.
+The article is chunked the way the live app does it. An existing file is not replaced unless you pass `--force`; never do that to the study article once the study has started.
 
 
 ## Study session mode (`/?study`)

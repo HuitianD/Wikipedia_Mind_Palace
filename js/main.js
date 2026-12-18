@@ -1,5 +1,5 @@
 import { Room } from './room.js';
-import { parseTitle, searchTitles, fetchArticle, chunkArticle } from './wiki.js';
+import { parseTitle, searchTitles, fetchArticle, chunkArticle, chunkPlainText } from './wiki.js';
 import { suggestObjects, explain } from './mapper.js';
 import { OBJECTS, OBJECT_BY_ID, ROOM } from './catalog.js';
 import { addDrawing, fewAtATime } from './drawn.js';
@@ -123,19 +123,16 @@ function runMarks(paragraphs, list) {
   return marks;
 }
 
-/** `unseen`: candidates whose sentence is cut from the short version; the link to the full text lights up for them. */
-function chunkHtml(chunk, expanded, marks = [], unseen = []) {
+/** The whole text of a stop. */
+function chunkHtml(chunk, marks = []) {
   let lastSection = null;
   const body = chunk.parts.map((p) => {
     const showHead = chunk.parts.length > 1 && p.heading !== lastSection;
     lastSection = p.heading;
-    const text = (expanded ? p.full : p.text).split(/\n+/).filter(Boolean).map((para) => markedPara(para, marks)).join('');
+    const text = p.full.split(/\n+/).filter(Boolean).map((para) => markedPara(para, marks)).join('');
     return `${showHead ? `<h4>${esc(p.heading)}</h4>` : ''}${text}`;
   }).join('');
-  const more = chunk.parts.some((p) => p.trimmed)
-    ? `<button class="link${unseen.length ? ' anchor' : ''}" data-a="${unseen.join(' ')}" data-act="expand">${expanded ? 'Show the short version' : 'Read the full section'}</button>`
-    : '';
-  return `<div class="article">${body}</div>${more}`;
+  return `<div class="article">${body}</div>`;
 }
 
 const dots = (cur) => `<div class="dots">${palace.chunks.map((c, i) =>
@@ -254,6 +251,7 @@ function renderLandingMode() {
   }
   $('#explore-signin').hidden = !locked;
   $('#search-form').hidden = !explore || locked;
+  $('#recommended').hidden = $('#search-form').hidden;
   $('#signed-in').hidden = !(explore && site.signedIn);
   $('#open-file').hidden = !explore || locked;
   $('#experiment').hidden = chosen;
@@ -276,9 +274,8 @@ class SignInNeeded extends Error {
 }
 
 /**
- * Ask the server (api/suggest.js) for Claude's object suggestions. Claude gets the
- * short version of each section, the one the reader sees, so every object stands for
- * something that is on the page.
+ * Ask the server (api/suggest.js) for Claude's object suggestions. Claude reads the whole
+ * text of each stop, the same text the reader sees.
  */
 async function requestClaude(title, chunks) {
   const res = await fetch('api/suggest', {
@@ -286,7 +283,7 @@ async function requestClaude(title, chunks) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       title,
-      chunks: chunks.map((c) => ({ heading: c.heading, text: c.parts.map((p) => `${p.heading}\n${p.text}`).join('\n\n') })),
+      chunks: chunks.map((c) => ({ heading: c.heading, text: chunkPlainText(c) })),
     }),
   });
   if (!res.ok) {
@@ -367,11 +364,11 @@ async function buildFromArticle(getArticle) {
       const ai = await requestClaude(article.title, chunks);
       perChunk = ai.chunks.map((c) => c.suggestions);
       objects = ai.objects || [];
-      suggestedBy = { source: 'claude', model: ai.model, read: 'short', at: new Date().toISOString() };
+      suggestedBy = { source: 'claude', model: ai.model, read: 'full', at: new Date().toISOString() };
     } catch (err) {
       if (err instanceof SignInNeeded) { pendingArticle = article.title; renderLandingMode(); throw err; }
       perChunk = keywordSuggestions(chunks);
-      suggestedBy = { source: 'keywords', read: 'short', at: new Date().toISOString(), note: err.message };
+      suggestedBy = { source: 'keywords', read: 'full', at: new Date().toISOString(), note: err.message };
       toast(`Claude suggestions unavailable (${err.message.replace(/\.$/, '')}). Using keyword suggestions instead.`);
     }
 
@@ -474,6 +471,24 @@ $('#search-form').addEventListener('submit', (e) => {
   $('#suggestions').hidden = true;
   startFromTitle($('#q').value);
 });
+// recommended articles: a click copies the Wikipedia link, for the reader to paste into the box
+$('#recommended').addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-copy]');
+  if (!button) return;
+  const name = button.querySelector('span').textContent;
+  const box = $('#q');
+  const copied = await navigator.clipboard.writeText(button.dataset.copy).then(() => true, () => false);
+  if (!copied) box.value = button.dataset.copy; // the browser did not allow it: fill the box instead
+  $('#suggestions').hidden = true;
+  for (const b of document.querySelectorAll('.picks button')) b.classList.toggle('copied', b === button);
+  const say = $('#copied');
+  say.classList.add('done');
+  say.textContent = copied
+    ? `✓ The Wikipedia URL of “${name}” is copied! Now paste it into the box above.`
+    : `The Wikipedia URL of “${name}” is in the box above. Press Build palace.`;
+  box.focus();
+  box.select(); // pasting replaces whatever was there
+});
 $('#open-file').addEventListener('click', () => $('#file-input').click());
 $('#file-input').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -574,7 +589,7 @@ async function drawMissing(p) {
         if (drawing) {
           if (!p.objects.some((o) => o.id === drawing.id)) p.objects.push(drawing);
           // if the reader has already chosen the stand-in, both stay on offer
-          if (s.id && s.id === chunk.objectId) chunk.suggestions.push({ id: s.id, why: s.why });
+          if (s.id && s.id === chunk.objectId) chunk.suggestions.push({ id: s.id, why: s.why, quote: s.quote });
           s.id = drawing.id;
         }
       } catch (err) { // offline or no usable drawing: the stand-in stays
@@ -616,7 +631,7 @@ function optionsFor(i) {
   const chunk = palace.chunks[i];
   const used = usedIds(i);
   const stored = (chunk.suggestions || []).filter((s) => s && typeof s === 'object' && OBJECT_BY_ID[s.id]);
-  const opts = stored.filter((s) => !used.has(s.id)).map((s) => ({ id: s.id, why: s.why, sentences: s.sentences }));
+  const opts = stored.filter((s) => !used.has(s.id)).map((s) => ({ id: s.id, why: s.why, quote: s.quote, sentences: s.sentences }));
   const claude = palace.suggestedBy?.source === 'claude';
   const waiting = (chunk.suggestions || []).some((s) => beingDrawn.has(s));
   if (opts.length < (claude ? (waiting ? 0 : 1) : 3)) {
@@ -648,19 +663,18 @@ let labelEls = [];
 let hotCand = null;
 let hoverFromPanel = false;
 
-const paragraphsOf = (chunk, full) => chunk.parts.flatMap((p) => (full ? p.full : p.text).split(/\n+/).filter(Boolean));
+const paragraphsOf = (chunk) => chunk.parts.flatMap((p) => p.full.split(/\n+/).filter(Boolean));
 
 /**
  * Put suggestions in the order of the text, so that going clockwise from the top follows
  * the article. Objects with their own `sentences` (the study's) are in order already. The
- * others are placed by the sentence their hook points at, looked up in the text they were
- * suggested from: the short version, or the full text for palaces made before that.
+ * others are placed by the sentence they stand for.
  */
 function inTextOrder(chunk, options) {
   if (options.some((o) => o.sentences)) return options;
-  const paragraphs = paragraphsOf(chunk, palace.suggestedBy?.read !== 'short');
+  const paragraphs = paragraphsOf(chunk);
   const text = paragraphs.join('\n');
-  return findAnchors(paragraphs, options.map((o) => o.why))
+  return findAnchors(paragraphs, options.map((o) => o.why), options.map((o) => o.quote))
     .map((anchor, k) => ({ o: { ...options[k], anchor }, at: anchor ? text.indexOf(anchor) : text.length }))
     .sort((a, b) => a.at - b.at)
     .map((x) => x.o);
@@ -737,8 +751,7 @@ room.onLanded = (slot) => {
 };
 
 function goBuild(i, { keepCamera = false } = {}) {
-  const prev = view;
-  view = { mode: 'build', index: i, expanded: prev.mode === 'build' && prev.index === i ? prev.expanded : false, showAll: false };
+  view = { mode: 'build', index: i, showAll: false };
   room.mode = 'build';
   setHint('Point at a floating object to see what it stands for · click it to place it · drag to look around');
   renderTopbar();
@@ -764,12 +777,10 @@ function renderBuild() {
   const onTheWay = chunk.suggestions.filter((s) => beingDrawn.has(s)).map((s) => `“${s.draw.name}”`);
 
   // which sentence each candidate stands for (several can share one)
-  const shown = paragraphsOf(chunk, view.expanded);
+  const shown = paragraphsOf(chunk);
   const bySentence = new Map();
-  const unseen = []; // their sentence is only in the full section
   list.forEach(({ anchor: sentence }, k) => {
     if (!sentence) return;
-    if (!shown.some((p) => p.includes(sentence))) { unseen.push(k); return; }
     if (!bySentence.has(sentence)) bySentence.set(sentence, []);
     bySentence.get(sentence).push(k);
   });
@@ -778,7 +789,7 @@ function renderBuild() {
   openPanel(`
     <div class="panel-head"><span class="step">Stop ${i + 1} of ${palace.chunks.length}</span></div>
     <h2>${esc(chunk.heading)}</h2>
-    ${chunkHtml(chunk, view.expanded, marks, unseen)}
+    ${chunkHtml(chunk, marks)}
     <div class="picker">
       <div class="picker-title">Choose an object to hold this idea</div>
       ${here ? `<p class="placed"><span class="icon">${here.icon}</span> <b>${esc(here.name)}</b> stands at this stop. Pick another object to swap it.</p>` : ''}
@@ -864,7 +875,7 @@ function showComplete() {
 
 function showRead(i) {
   hideCandidates();
-  view = { mode: 'read', index: i, expanded: view.mode === 'read' && view.index === i ? view.expanded : false };
+  view = { mode: 'read', index: i };
   room.mode = 'walk';
   setHint('Drag to look · W A S D to walk · Esc to close');
   renderTopbar();
@@ -875,7 +886,7 @@ function showRead(i) {
     <div class="panel-head"><span class="step">Stop ${i + 1} of ${palace.chunks.length} · ${o ? `${o.icon} ${esc(o.name)}` : ''}</span>
       <button class="close" data-act="close" aria-label="Close">✕</button></div>
     <h2>${esc(c.heading)}</h2>
-    ${chunkHtml(c, view.expanded)}
+    ${chunkHtml(c)}
     <div class="nav">
       <button data-act="prev" ${i === 0 ? 'disabled' : ''}>← Previous stop</button>
       ${dots(i)}
@@ -937,7 +948,7 @@ function renderRecall() {
     ${view.revealed ? `
       <div class="reveal">
         <div class="reveal-label">It was: <b>${esc(c.heading)}</b></div>
-        ${chunkHtml(c, false)}
+        ${chunkHtml(c)}
       </div>
       <div class="picker-title">How well did you remember it?</div>
       <div class="rate">
@@ -995,9 +1006,6 @@ panel.addEventListener('click', (e) => {
   const act = t.dataset.act;
   const n = palace?.chunks.length || 0;
   switch (act) {
-    case 'expand':
-      view.expanded = !view.expanded;
-      return view.mode === 'build' ? renderBuild() : showRead(view.index);
     case 'all':
       view.showAll = !view.showAll;
       studyLog('show_all_objects', { stop: view.index + 1, open: view.showAll });

@@ -76,38 +76,6 @@ function splitSections(extract) {
     .filter((s) => s.full.length > 40);
 }
 
-/** Keep the first sentences of a section, up to roughly `budget` characters. */
-// Abbreviations whose dots must not end a sentence ("i.e.", "c. 1500", "J. Smith").
-const ABBR = /\b(i\.e|e\.g|etc|vs|ca|c|approx|St|Dr|Mr|Mrs|Ms|Jr|Sr|No|U\.S|U\.K|[A-Z])\./g;
-const DOT = '․';
-
-export function trimText(text, budget) {
-  if (text.length <= budget * 1.15) return { text, trimmed: false };
-  const safe = text.replace(ABBR, (m) => m.replace(/\./g, DOT)).replace(/(\d)\.(?=\d)/g, `$1${DOT}`); // 97.8 is one number
-  const out = trimSentences(safe, budget);
-  return { text: out.replaceAll(DOT, '.'), trimmed: true };
-}
-
-function trimSentences(text, budget) {
-  const paras = text.split(/\n+/).filter(Boolean);
-  const out = [];
-  let used = 0;
-  outer: for (const p of paras) {
-    const sentences = p.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [p];
-    let para = '';
-    for (const s of sentences) {
-      if (used + s.length > budget && used > 0) {
-        if (para) out.push(para.trim());
-        break outer;
-      }
-      para += s;
-      used += s.length;
-    }
-    out.push(para.trim());
-  }
-  return out.join('\n\n');
-}
-
 /** Split one long section into paragraph groups of roughly `target` characters. */
 function splitLong(section, target) {
   const paras = section.full.split(/\n+/).filter(Boolean);
@@ -130,23 +98,16 @@ function splitLong(section, target) {
 /**
  * Turn an extract into palace chunks, one per room slot.
  * - drop non-content sections (references, see also, ...)
- * - default mode: merge short sections, then trim long ones to their first
- *   sentences (the full text stays one click away)
- * - `complete: true` (used for the user study): never trim. Long sections are
- *   split by paragraph instead, so every sentence of the article is in the palace
- *   and both study conditions read exactly the same text.
- * - finally merge the smallest neighbours until at most `maxChunks` remain
+ * - split sections that are much longer than the others between paragraphs
+ * - merge short sections with a neighbour, then the smallest neighbours until at most
+ *   `maxChunks` remain
+ * Nothing is shortened: every sentence of the article is at one of the stops.
  */
-export function chunkArticle(extract, { maxChunks = 8, minChars = 400, budget = 700, complete = false } = {}) {
+export function chunkArticle(extract, { maxChunks = 8, minChars = 400 } = {}) {
   const sections = splitSections(extract).map((s) => ({ ...s, section: s.heading, piece: 0, pieces: 1 }));
-  let groups;
-  if (complete) {
-    const total = sections.reduce((n, s) => n + s.full.length, 0);
-    const target = Math.ceil(total / maxChunks);
-    groups = sections.flatMap((s) => (s.full.length > target * 1.3 ? splitLong(s, target) : [s])).map((s) => [s]);
-  } else {
-    groups = sections.map((s) => [s]);
-  }
+  const total = sections.reduce((n, s) => n + s.full.length, 0);
+  const target = Math.ceil(total / maxChunks);
+  const groups = sections.flatMap((s) => (s.full.length > target * 1.3 ? splitLong(s, target) : [s])).map((s) => [s]);
   const size = (g) => g.reduce((n, s) => n + s.full.length, 0);
 
   // merge short groups into the previous one (or the next one for the first)
@@ -171,7 +132,6 @@ export function chunkArticle(extract, { maxChunks = 8, minChars = 400, budget = 
   }
 
   return groups.map((g, i) => {
-    const per = Math.max(260, Math.round(budget / g.length));
     // consecutive pieces of the same section become one part
     const merged = [];
     for (const s of g) {
@@ -180,14 +140,13 @@ export function chunkArticle(extract, { maxChunks = 8, minChars = 400, budget = 
       else merged.push({ ...s, firstPiece: s.piece, lastPiece: s.piece });
     }
     const parts = merged.map((s) => {
-      const t = complete ? { text: s.full, trimmed: false } : trimText(s.full, per);
       const continued = s.firstPiece > 0;
-      return { heading: continued ? `${s.section} (continued)` : s.section, section: s.section, text: t.text, full: s.full, trimmed: t.trimmed };
+      return { heading: continued ? `${s.section} (continued)` : s.section, section: s.section, full: s.full };
     });
     return { id: `c${i}`, heading: parts.map((p) => p.heading).join(' · '), parts };
   });
 }
 
-/** The text of a chunk as the reader first sees it (the short version of a trimmed section). */
+/** The text of a chunk, with its headings. */
 export const chunkPlainText = (chunk) =>
-  chunk.parts.map((p) => `${p.heading} ${p.text ?? p.full}`).join(' ');
+  chunk.parts.map((p) => `${p.heading}\n${p.full}`).join('\n\n');

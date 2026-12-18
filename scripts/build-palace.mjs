@@ -7,10 +7,8 @@
 // The files named in READY below are listed in data/palaces/index.json, which the app
 // reads: an article listed there opens ready-made (see js/main.js).
 //
-//   npm run build-palace -- "Chasse-galerie"               study article: complete text, nothing trimmed
-//   npm run build-palace -- "Solar System" --explore       ready-made article for Explore mode: long
-//                                                          sections trimmed, as when built live
-//   npm run build-palace -- "Honey bee" --explore --from data/sample-honey-bee.json
+//   npm run build-palace -- "Chasse-galerie"
+//   npm run build-palace -- "Honey bee" --from data/sample-honey-bee.json
 //                                                          use a saved extract instead of fetching
 //   npm run build-palace -- "Chasse-galerie" --keywords    no API call; keyword suggestions
 //   npm run build-palace -- --index                        only rewrite index.json
@@ -19,7 +17,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchArticle, chunkArticle } from '../js/wiki.js';
+import { fetchArticle, chunkArticle, chunkPlainText } from '../js/wiki.js';
 import { suggestObjects, explain } from '../js/mapper.js';
 import { suggestWithClaude, describeError } from '../lib/palace-ai.js';
 import { drawWithClaude } from '../lib/draw-ai.js';
@@ -32,7 +30,6 @@ const fromAt = args.indexOf('--from');
 const from = fromAt >= 0 ? args[fromAt + 1] : null;
 const title = args.find((a, i) => !a.startsWith('--') && (fromAt < 0 || i !== fromAt + 1));
 const keywordsOnly = args.includes('--keywords');
-const explore = args.includes('--explore');
 const dir = path.join(root, 'data', 'palaces');
 
 // The palaces the site offers. The other files in data/palaces/ stay in the project but are
@@ -57,7 +54,7 @@ if (args.includes('--index')) {
   process.exit(0);
 }
 if (!title) {
-  console.error('Usage: npm run build-palace -- "<Wikipedia title>" [--explore] [--from file.json] [--keywords] [--force]');
+  console.error('Usage: npm run build-palace -- "<Wikipedia title>" [--from file.json] [--keywords] [--force]');
   process.exit(1);
 }
 
@@ -69,14 +66,14 @@ if (!args.includes('--force') && await fs.access(out).then(() => true, () => fal
   console.error(`${path.relative(root, out)} already exists. Pass --force to replace it (never for the study article once the study has started).`);
   process.exit(1);
 }
-const chunks = chunkArticle(article.extract, explore ? {} : { complete: true });
-console.log(`${article.title}: ${chunks.length} stops (${explore ? 'trimmed for Explore mode' : 'complete text'})`);
+const chunks = chunkArticle(article.extract);
+console.log(`${article.title}: ${chunks.length} stops`);
 
 let suggestedBy;
 let perChunk;
 let objects = [];
 if (keywordsOnly) {
-  suggestedBy = { source: 'keywords', read: 'short', at: new Date().toISOString() };
+  suggestedBy = { source: 'keywords', read: 'full', at: new Date().toISOString() };
   const used = new Set();
   perChunk = chunks.map((c) => {
     const s = suggestObjects(c, used);
@@ -88,9 +85,9 @@ if (keywordsOnly) {
     const saved = await savedObjects();
     const out = await suggestWithClaude({
       title: article.title,
-      chunks: chunks.map((c) => ({ heading: c.heading, text: c.parts.map((p) => `${p.heading}\n${p.text}`).join('\n\n') })),
+      chunks: chunks.map((c) => ({ heading: c.heading, text: chunkPlainText(c) })),
     }, { saved });
-    suggestedBy = { source: 'claude', model: out.model, read: 'short', at: new Date().toISOString() };
+    suggestedBy = { source: 'claude', model: out.model, read: 'full', at: new Date().toISOString() };
     perChunk = out.chunks.map((c) => c.suggestions);
     // draw what the kit does not have; where that fails, the stand-in stays
     objects = out.objects;

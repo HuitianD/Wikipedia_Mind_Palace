@@ -39,14 +39,25 @@
         </div>
         <ul id="suggestions" hidden></ul>
       </form>
+      <section id="recommended" aria-labelledby="recommended-title" hidden>
+        <h2 id="recommended-title">Recommended articles</h2>
+        <p>Long articles cost us more in API credits, and these are a lovely length. Please be gentle with our student wallets 🥺💸</p>
+        <div class="picks">
+          <button type="button" data-copy="https://en.wikipedia.org/wiki/Rubber_duck">🦆 <span>Rubber duck</span></button>
+          <button type="button" data-copy="https://en.wikipedia.org/wiki/Fortune_cookie">🥠 <span>Fortune cookie</span></button>
+          <button type="button" data-copy="https://en.wikipedia.org/wiki/Capybara">🐹 <span>Capybara</span></button>
+          <button type="button" data-copy="https://en.wikipedia.org/wiki/Great_Wall_of_China">🧱 <span>Great Wall</span></button>
+        </div>
+        <p id="copied" role="status">Click one to copy its Wikipedia link.</p>
+      </section>
       <p id="explore-note" hidden></p>
-      <p id="signed-in" hidden>You are signed in. <button type="button" class="link" id="sign-out">Sign out</button></p>
       <div id="experiment" hidden>
         <p>You will see the instructions first. The timer starts only when you press <b>Start reading</b>. No sign-in, and nothing you do is recorded.</p>
         <button id="start-experiment" type="button" class="primary">Start the experiment</button>
       </div>
       <div class="alt">
         <button id="open-file" type="button" hidden>Open a palace file</button>
+        <p id="signed-in" hidden>You are signed in. <button type="button" class="link" id="sign-out">Sign out</button></p>
       </div>
       <p id="landing-error" class="error" hidden></p>
     </div>
