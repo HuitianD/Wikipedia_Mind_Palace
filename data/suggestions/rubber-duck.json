@@ -1,0 +1,222 @@
+{
+ "title": "Rubber duck",
+ "model": "claude-opus-5-5",
+ "stops": [
+  [
+   {
+    "id": "drawn-rubber-duck",
+    "why": "The classic toy has a duck's shape, yellow colour and flat base.",
+    "quote": "A rubber duck, or rubber duckie, is a toy"
+   },
+   {
+    "id": "drawn-rubber-glove",
+    "why": "Like this glove, the toy is made of rubber or something rubber-like.",
+    "quote": "It may be made of rubber or rubber-like material"
+   },
+   {
+    "id": "drawn-toy-blocks",
+    "why": "Water play with the ducks is believed to help children develop skills.",
+    "quote": "Rubber ducks were invented in the late 19th century"
+   },
+   {
+    "id": "drawn-bathtub",
+    "why": "Western pop culture links the yellow duck with bathing.",
+    "quote": "The yellow rubber duck has achieved an iconic status"
+   },
+   {
+    "id": "drawn-checkered-flag",
+    "why": "Organizations worldwide race yellow ducks to raise funds.",
+    "quote": "Various novelty variations of the toy are produced"
+   }
+  ],
+  [
+   {
+    "id": "drawn-tire",
+    "why": "Goodyear's vulcanized rubber gave manufacturers the first, harder ducks.",
+    "quote": "The earliest rubber ducks were made from harder rubber"
+   },
+   {
+    "id": "anchor",
+    "why": "The first solid ducks could not float; they were chew toys.",
+    "quote": "Consequently, these solid rubber ducks were not capable"
+   },
+   {
+    "id": "factory",
+    "why": "Winsome Plastic Works in Hong Kong started producing duck toys in 1948.",
+    "quote": "In 1948, Hong Kong company Winsome Plastic Works"
+   },
+   {
+    "id": "statue",
+    "why": "Sculptor Peter Ganine created a sculpture of a duck in the 1940s.",
+    "quote": "Sculptor Peter Ganine created a sculpture of a duck"
+   },
+   {
+    "id": "drawn-seal-stamp",
+    "why": "Ganine's duck design received an official U.S. patent in 1949.",
+    "quote": "He filed a U.S. design patent for a toy duck"
+   }
+  ],
+  [
+   {
+    "id": "masks",
+    "why": "Novelty ducks dress up as professions, politicians or celebrities.",
+    "quote": "Besides the ubiquitous yellow rubber duck"
+   },
+   {
+    "id": "key",
+    "why": "A wind-up mechanism lets some ducks \"swim\".",
+    "quote": "There are also ducks that glow in the dark, quack"
+   },
+   {
+    "id": "crown",
+    "why": "Queen Elizabeth II reportedly owned a duck wearing an inflatable crown.",
+    "quote": "In 2001, The Sun, a British tabloid reported"
+   },
+   {
+    "id": "trophy",
+    "why": "Charlotte Lee's 5,631 different ducks won a Guinness World Record.",
+    "quote": "The 2011 Guinness World Record for World's Largest"
+   },
+   {
+    "id": "chess",
+    "why": "The duck and the game of chess entered the Toy Hall of Fame together.",
+    "quote": "In 2013, the rubber duck was inducted into the Toy"
+   }
+  ],
+  [
+   {
+    "id": "microphone",
+    "why": "Ernie sang \"Rubber Duckie\" many times on Sesame Street.",
+    "quote": "Ernie, a popular Muppet from the television show"
+   },
+   {
+    "id": "drawn-semi-truck",
+    "why": "A Mack truck driver in \"Convoy\" has the handle \"Rubber Duck\".",
+    "quote": "McCall's hit song \"Convoy\""
+   },
+   {
+    "id": "drawn-baseball",
+    "why": "Akron's minor league team became the RubberDucks in 2013.",
+    "quote": "The Akron RubberDucks minor league baseball team"
+   },
+   {
+    "id": "drawn-tire",
+    "why": "The team's name honours Akron, birthplace of Goodyear, Firestone and General Tire.",
+    "quote": "The nickname pays tribute to the city's history"
+   },
+   {
+    "id": "drawn-megaphone",
+    "why": "Protesters in Belgrade, Brazil, Moscow and Bangkok used the duck as a symbol.",
+    "quote": "Rubber ducks have also become a protest symbol"
+   }
+  ],
+  [
+   {
+    "id": "drawn-giant-inflatable-duck",
+    "why": "Florentijn Hofman's 2007 duck was the largest in the world.",
+    "quote": "The world's largest rubber duck was created by Dutch"
+   },
+   {
+    "id": "suitcase",
+    "why": "Hofman's ducks travelled from Amsterdam to Osaka, Sydney and Hong Kong.",
+    "quote": "Since 2007, several ducks of various sizes"
+   },
+   {
+    "id": "drawn-brick-wall",
+    "why": "China's \"Great Firewall\" blocked searches for \"big yellow duck\".",
+    "quote": "In 2013, China's \"Great Firewall\" blocked searches"
+   },
+   {
+    "id": "drawn-tank",
+    "why": "Activists put the big duck into the Tank Man photo.",
+    "quote": "because Chinese activists were photo-shopping"
+   },
+   {
+    "id": "computer",
+    "why": "A search for the term only showed a message about laws and policies.",
+    "quote": "If the term \"Big Yellow Duck\" were searched"
+   }
+  ],
+  [
+   {
+    "id": "drawn-piggy-bank",
+    "why": "Donors give money to an organization by sponsoring a duck.",
+    "quote": "People donate money to the organization by sponsoring"
+   },
+   {
+    "id": "drawn-bucket",
+    "why": "All the sponsored ducks are dumped into a waterway together.",
+    "quote": "At the end of the fundraising drive"
+   },
+   {
+    "id": "drawn-checkered-flag",
+    "why": "The first duck to float past the finish line wins its sponsor a prize.",
+    "quote": "with the first to float past the finish line"
+   },
+   {
+    "id": "drawn-jeep",
+    "why": "In the United States, the ducks have become associated with this vehicle.",
+    "quote": "In the United States, rubber ducks have become associated"
+   },
+   {
+    "id": "drawn-gift-box",
+    "why": "Leaving a duck on another owner's hood is a random act of kindness.",
+    "quote": "It is a custom among some Jeep owners"
+   }
+  ],
+  [
+   {
+    "id": "drawn-shipping-container",
+    "why": "Three containers with 28,800 bath toys washed off a ship in a storm.",
+    "quote": "During a Pacific storm on 10 January 1992"
+   },
+   {
+    "id": "palm",
+    "why": "Two-thirds of the toys landed in Indonesia, Australia and South America.",
+    "quote": "Two-thirds of the toys floated south"
+   },
+   {
+    "id": "drawn-iceberg",
+    "why": "Many toys were trapped in Arctic ice and drifted a mile a day.",
+    "quote": "Many of the toys then entered the Bering Strait"
+   },
+   {
+    "id": "drawn-sea-turtle",
+    "why": "The turtles kept their colour while the ducks faded to white.",
+    "quote": "Bleached by sun and seawater, the ducks and beavers"
+   },
+   {
+    "id": "storybook",
+    "why": "The lost toys inspired Eric Carle's picture book 10 Little Rubber Ducks.",
+    "quote": "This incident was the subject of Donovan Hohn's"
+   }
+  ],
+  [
+   {
+    "id": "drawn-glacier",
+    "why": "NASA studied how meltwater inside a Greenland glacier affects its movement.",
+    "quote": "In August 2008, NASA's Jet Propulsion Laboratory"
+   },
+   {
+    "id": "soccer",
+    "why": "A probe the size of a football was lowered into the ice.",
+    "quote": "A sophisticated football-sized probe"
+   },
+   {
+    "id": "drawn-fishing-rod",
+    "why": "Scientists hoped that hunters or fishermen would find the ninety ducks.",
+    "quote": "Unfortunately the probe went silent, so ninety"
+   },
+   {
+    "id": "magnifier",
+    "why": "By 2012, not one of the ducks had been found.",
+    "quote": "As of 2012, none of the ducks were found"
+   },
+   {
+    "id": "drawn-comet",
+    "why": "Philae's landing was planned with a duck, because the comet looks like one.",
+    "quote": "A rubber duck was used in the planning"
+   }
+  ]
+ ]
+}

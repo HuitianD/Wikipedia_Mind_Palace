@@ -1,0 +1,222 @@
+{
+ "title": "Fortune cookie",
+ "model": "claude-opus-5-5",
+ "stops": [
+  [
+   {
+    "id": "drawn-fortune-cookie",
+    "why": "A crisp, sugary wafer hides a paper fortune inside.",
+    "quote": "A fortune cookie is a crisp and sugary cookie"
+   },
+   {
+    "id": "dice",
+    "why": "Some people play the cookie's lucky numbers in the lottery.",
+    "quote": "The message inside may also include a Chinese phrase"
+   },
+   {
+    "id": "globe",
+    "why": "Restaurants in many countries serve them, but they are not Chinese in origin.",
+    "quote": "Fortune cookies are often served as a dessert"
+   },
+   {
+    "id": "suitcase",
+    "why": "The cookies most likely began with Japanese immigrants to the United States.",
+    "quote": "They most likely originated from cookies made"
+   },
+   {
+    "id": "teapot",
+    "why": "The Japanese version was eaten with tea and had no lucky numbers.",
+    "quote": "The Japanese version did not have the Chinese lucky"
+   }
+  ],
+  [
+   {
+    "id": "storybook",
+    "why": "Chinese has many translations of the English name, but no accepted one.",
+    "quote": "There is no single accepted Chinese name"
+   },
+   {
+    "id": "quill",
+    "why": "One Chinese name means \"fortune words cookie\".",
+    "quote": "籤语饼 qiān yǔ bǐng \"fortune words cookie\""
+   },
+   {
+    "id": "drawn-lucky-clover",
+    "why": "Another name is simply \"good luck cookie\".",
+    "quote": "幸运饼 xìngyùn bǐng \"good luck cookie\""
+   },
+   {
+    "id": "drawn-wrapped-candy",
+    "why": "One translation calls it the \"good luck sweet cookie\".",
+    "quote": "幸运甜饼 xìngyùn tián bǐng \"good luck sweet"
+   },
+   {
+    "id": "crystalball",
+    "why": "The name zhānbǔ bǐng means \"divining cookie\".",
+    "quote": "占卜饼 zhānbǔ bǐng \"divining cookie\""
+   }
+  ],
+  [
+   {
+    "id": "drawn-fortune-sticks",
+    "why": "Japanese temples have a tradition of random fortunes, called omikuji.",
+    "quote": "As far back as the 19th century, a cookie"
+   },
+   {
+    "id": "drawn-miso-soup",
+    "why": "The Japanese dough is darker, with sesame and miso in the batter.",
+    "quote": "The Japanese version of the cookie differs"
+   },
+   {
+    "id": "drawn-tsujiura-senbei-cookie",
+    "why": "In this cookie, the paper slip is wedged into the bend.",
+    "quote": "They contain a fortune; however, the small slip"
+   },
+   {
+    "id": "drawn-torii-gate",
+    "why": "The old cookies are still sold near Kyoto's Fushimi Inari shrine.",
+    "quote": "It is also sold in the neighborhood of Fushimi"
+   },
+   {
+    "id": "drawn-bonsai",
+    "why": "Makoto Hagiwara served the modern cookie at San Francisco's Japanese Tea Garden.",
+    "quote": "Makoto Hagiwara of Golden Gate Park's Japanese"
+   }
+  ],
+  [
+   {
+    "id": "drawn-noodle-bowl",
+    "why": "The Hong Kong Noodle Company's founder claimed he invented the cookie.",
+    "quote": "David Jung, founder of the Hong Kong Noodle Company"
+   },
+   {
+    "id": "scales",
+    "why": "A San Francisco court tried to settle who invented it in 1983.",
+    "quote": "San Francisco's Court of Historical Review attempted"
+   },
+   {
+    "id": "drawn-gavel",
+    "why": "The judge ruled for San Francisco, and Los Angeles condemned it.",
+    "quote": "A federal judge of the Court of Historical Review"
+   },
+   {
+    "id": "drawn-paper-lantern",
+    "why": "Kito got his idea from fortune slips sold at temples and shrines.",
+    "quote": "Kito claims to have gotten the idea"
+   },
+   {
+    "id": "cake",
+    "why": "Until around World War II, people called them \"fortune tea cakes\".",
+    "quote": "Up to around World War II, fortune cookies"
+   }
+  ],
+  [
+   {
+    "id": "drawn-barbed-wire-fence",
+    "why": "Wartime internment camps held Japanese-Americans who had made the cookies.",
+    "quote": "One theory for why this occurred"
+   },
+   {
+    "id": "drawn-egg",
+    "why": "The simple batter is sugar, flour, water and eggs.",
+    "quote": "They are made from a simple batter"
+   },
+   {
+    "id": "geode",
+    "why": "Sugar crystallizes as the dough cools, which makes it crisp and glossy.",
+    "quote": "As it cools, the sugar crystallizes"
+   },
+   {
+    "id": "drawn-chopsticks",
+    "why": "Bakers used them to fold the warm dough around the fortune.",
+    "quote": "Traditionally, bakers would bake 3-inch circles"
+   },
+   {
+    "id": "gear",
+    "why": "Edward Louie's machine in the late 1960s changed the whole industry.",
+    "quote": "The fortune cookie industry changed dramatically"
+   }
+  ],
+  [
+   {
+    "id": "factory",
+    "why": "Wonton Food in Brooklyn makes over 4.5 million cookies per day.",
+    "quote": "They make over 4.5 million fortune cookies per day"
+   },
+   {
+    "id": "drawn-mixing-bowl",
+    "why": "Flour, sugar, vanilla and sesame seed oil are mixed in a tank.",
+    "quote": "The ingredients (typically made with a base"
+   },
+   {
+    "id": "drawn-conveyor-belt",
+    "why": "Batter lands on fast, heated trays that carry it along.",
+    "quote": "These function like a conveyor belt"
+   },
+   {
+    "id": "drawn-waffle-iron",
+    "why": "Round hot plates press and cook the cookies.",
+    "quote": "Cookies are compressed with round hot plates"
+   },
+   {
+    "id": "hourglass",
+    "why": "The cookies bake for only about one minute.",
+    "quote": "The cookies bake for approximately one minute"
+   }
+  ],
+  [
+   {
+    "id": "drawn-lottery-balls",
+    "why": "Some people pick the printed lucky numbers as lottery numbers.",
+    "quote": "The message inside may include a list of lucky"
+   },
+   {
+    "id": "treasure",
+    "why": "In 2005, 110 players won about $19 million with the cookies' numbers.",
+    "quote": "Authorities briefly investigated Wonton Food"
+   },
+   {
+    "id": "drawn-panda",
+    "why": "Kung Fu Panda 3 put its hero's quotations on cookie slips.",
+    "quote": "For example, the film Kung Fu Panda 3"
+   },
+   {
+    "id": "ship",
+    "why": "Hong Kong imported \"genuine American fortune cookies\" in 1989.",
+    "quote": "In 1989, fortune cookies were reportedly imported"
+   },
+   {
+    "id": "drawn-cowboy-hat",
+    "why": "In China, the cookies failed because they seemed \"too American\".",
+    "quote": "Wonton Food attempted to expand its fortune cookie"
+   }
+  ],
+  [
+   {
+    "id": "drawn-sugar-cubes",
+    "why": "One cookie may have up to 3 grams of sugar.",
+    "quote": "A cookie may have sugar varying from"
+   },
+   {
+    "id": "drawn-salt-shaker",
+    "why": "Each cookie contains only a few milligrams of sodium.",
+    "quote": "between 2–8 mg of sodium"
+   },
+   {
+    "id": "globe",
+    "why": "Chinese restaurants serve them from Argentina to Norway and Singapore.",
+    "quote": "Fortune cookies, while largely an American item"
+   },
+   {
+    "id": "drawn-taco",
+    "why": "Mexico's version, the \"Lucky Taco\", is red and holds a fortune.",
+    "quote": "For instance, the Mexican version"
+   },
+   {
+    "id": "drawn-cannoli",
+    "why": "The Lucky Taco's maker also sells an Italian-inspired \"Lucky Cannoli\".",
+    "quote": "The same company that makes the Lucky Taco"
+   }
+  ]
+ ]
+}

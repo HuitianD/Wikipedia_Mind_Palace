@@ -253,9 +253,7 @@ function renderLandingMode() {
   $('#search-form').hidden = !explore || locked;
   $('#recommended').hidden = $('#search-form').hidden;
   $('#signed-in').hidden = !(explore && site.signedIn);
-  $('#open-file').hidden = !explore || locked;
   $('#experiment').hidden = chosen;
-  document.querySelector('.alt').hidden = $('#open-file').hidden;
 }
 
 function showError(msg) {
@@ -488,19 +486,6 @@ $('#recommended').addEventListener('click', async (e) => {
     : `The Wikipedia URL of “${name}” is in the box above. Press Build palace.`;
   box.focus();
   box.select(); // pasting replaces whatever was there
-});
-$('#open-file').addEventListener('click', () => $('#file-input').click());
-$('#file-input').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  try {
-    const p = JSON.parse(await f.text());
-    if (p.format !== 'wikipedia-mind-palace' || !Array.isArray(p.chunks)) throw new Error();
-    loadPalace(p);
-  } catch {
-    showError('That file is not a Mind Palace file.');
-  }
 });
 
 // search-as-you-type suggestions

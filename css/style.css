@@ -59,7 +59,7 @@ button.link:hover { background: none; }
 #recommended #copied { color: var(--muted); }
 #recommended #copied.done { color: var(--accent); font-weight: 600; }
 #explore-note { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
-#signed-in { margin: 0 0 0 auto; font-size: 13px; color: var(--muted); }
+#signed-in { margin: 14px 0 0; text-align: right; font-size: 13px; color: var(--muted); }
 #explore-signin { margin-top: 0; }
 /* the two modes, each with a line on what it is for */
 .mode-cards { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 10px; margin-bottom: 18px; }
@@ -71,8 +71,6 @@ button.link:hover { background: none; }
 .mode-cards span { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .mode-cards a.on span { color: var(--ink); }
 #experiment p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
-.alt button { font-size: 14px; }
 .error { color: #a32020; background: #fdecec; padding: 8px 12px; border-radius: 8px; margin: 14px 0 0; font-size: 14px; }
 
 /* laptops: keep the whole board on the screen */
@@ -84,7 +82,7 @@ button.link:hover { background: none; }
   .mode-cards a { padding: 9px 12px; }
   #recommended { margin-top: 12px; padding: 10px 14px; }
   .picks { margin: 8px 0; }
-  .alt { margin-top: 12px; padding-top: 10px; }
+  #signed-in { margin-top: 10px; }
 }
 
 /* ---- loading ---- */

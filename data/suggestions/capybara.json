@@ -1,0 +1,222 @@
+{
+ "title": "Capybara",
+ "model": "claude-opus-5-5",
+ "stops": [
+  [
+   {
+    "id": "drawn-capybara",
+    "why": "This is the largest living rodent, native to South America.",
+    "quote": "is the largest living rodent, native to all countries"
+   },
+   {
+    "id": "drawn-guinea-pig",
+    "why": "This small pet is one of the capybara's close relatives.",
+    "quote": "Its other close relatives include guinea pigs"
+   },
+   {
+    "id": "drawn-grass-tuft",
+    "why": "In Tupi, its name means \"one who eats slender leaves\".",
+    "quote": "Its common name is derived from Tupi"
+   },
+   {
+    "id": "drawn-pig",
+    "why": "The genus name joins the Greek words for \"water\" and \"pig\".",
+    "quote": "The genus name, hydrochoerus, comes from Greek"
+   },
+   {
+    "id": "drawn-tooth",
+    "why": "Molars change shape with age, so one fossil species looked like several.",
+    "quote": "This is largely due to the recognition that capybara"
+   }
+  ],
+  [
+   {
+    "id": "barrel",
+    "why": "The capybara's heavy body has this shape.",
+    "quote": "The capybara has a heavy, barrel-shaped body"
+   },
+   {
+    "id": "drawn-hairbrush",
+    "why": "Its coarse fur grows 30 to 120 mm long.",
+    "quote": "Its coarse fur ranges in length"
+   },
+   {
+    "id": "drawn-tape-measure",
+    "why": "Adults grow to between 106 and 134 cm in length.",
+    "quote": "Adult capybaras grow to 106 to 134 cm"
+   },
+   {
+    "id": "drawn-swim-fins",
+    "why": "Slightly webbed feet suit an animal that lives near water.",
+    "quote": "Capybaras have slightly webbed feet"
+   },
+   {
+    "id": "dna",
+    "why": "Its cells have 66 chromosomes with 102 arms in total.",
+    "quote": "Its karyotype has 2n = 66"
+   }
+  ],
+  [
+   {
+    "id": "drawn-water-lily",
+    "why": "They live near rivers, lakes, ponds, streams and swamps.",
+    "quote": "They are semiaquatic and live near bodies"
+   },
+   {
+    "id": "drawn-cow",
+    "why": "Capybaras have flourished on cattle ranches.",
+    "quote": "Capybaras have flourished in cattle ranches"
+   },
+   {
+    "id": "palm",
+    "why": "Escaped capybaras are seen fairly often in Florida.",
+    "quote": "Sightings are fairly common in Florida"
+   },
+   {
+    "id": "drawn-scuba-diver",
+    "why": "They can hold their breath underwater for up to five minutes.",
+    "quote": "Capybaras are superb swimmers and can hold"
+   },
+   {
+    "id": "sun",
+    "why": "They spend the hot early afternoon in the water to keep cool.",
+    "quote": "They then spend the hot early afternoon"
+   }
+  ],
+  [
+   {
+    "id": "drawn-cattail-reeds",
+    "why": "In the dry season they switch from grass to abundant reeds.",
+    "quote": "While they eat grass during the wet season"
+   },
+   {
+    "id": "drawn-mortar-and-pestle",
+    "why": "Their jaws grind food back and forth, not side to side.",
+    "quote": "The capybara's jaw hinge is not perpendicular"
+   },
+   {
+    "id": "drawn-orange",
+    "why": "Like guinea pigs, they cannot make their own vitamin C.",
+    "quote": "Like its relative the guinea pig"
+   },
+   {
+    "id": "hourglass",
+    "why": "A capybara lives 8 to 10 years at most.",
+    "quote": "The maximum lifespan of the capybara"
+   },
+   {
+    "id": "drawn-jaguar",
+    "why": "Big cats like this keep most wild capybaras from passing four years.",
+    "quote": "In the wild, however, capybaras usually do not live"
+   }
+  ],
+  [
+   {
+    "id": "drawn-grasshopper",
+    "why": "Walking capybaras flush out hidden bugs for birds to catch.",
+    "quote": "These birds benefit from the presence of capybaras"
+   },
+   {
+    "id": "drawn-tick",
+    "why": "Birds eat parasites from the capybara's skin.",
+    "quote": "Birds also eat parasites from the skin"
+   },
+   {
+    "id": "scales",
+    "why": "Both sides gain when birds clean capybaras: a fair exchange.",
+    "quote": "This is a mutualistic interaction in which both"
+   },
+   {
+    "id": "drawn-falcon",
+    "why": "For the yellow-headed caracara, capybaras expose their flanks to be cleaned.",
+    "quote": "When approached by a yellow-headed caracara"
+   },
+   {
+    "id": "drawn-scarlet-ibis",
+    "why": "This bird is one of many that associate with capybaras.",
+    "quote": "Scarlet ibises"
+   }
+  ],
+  [
+   {
+    "id": "drawn-water-well",
+    "why": "In the dry season, up to 100 capybaras gather around water.",
+    "quote": "Capybara groups can consist of as many as"
+   },
+   {
+    "id": "dog",
+    "why": "Threatened capybaras bark much like this animal.",
+    "quote": "They can make dog-like barks when threatened"
+   },
+   {
+    "id": "drawn-perfume-bottle",
+    "why": "Two types of scent glands let them mark objects and each other.",
+    "quote": "Capybaras have two types of scent glands"
+   },
+   {
+    "id": "drawn-whistle",
+    "why": "A female calls males by whistling through her nose.",
+    "quote": "In addition, a female alerts males"
+   },
+   {
+    "id": "crown",
+    "why": "Dominant males guard the females but cannot stop every rival.",
+    "quote": "Dominant males are highly protective of the females"
+   }
+  ],
+  [
+   {
+    "id": "cradle",
+    "why": "A mother has four young on average.",
+    "quote": "Capybara gestation is 130–150 days"
+   },
+   {
+    "id": "drawn-baby-bottle",
+    "why": "The young suckle from any female in the group.",
+    "quote": "Within a week, the young can eat grass"
+   },
+   {
+    "id": "quill",
+    "why": "An English park keeps the studbook of births, deaths and movements.",
+    "quote": "The European Association of Zoos and Aquaria asked"
+   },
+   {
+    "id": "chapel",
+    "why": "A legend says the Church allowed capybara meat during Lent.",
+    "quote": "In parts of South America, especially in Venezuela"
+   },
+   {
+    "id": "drawn-espresso-cup",
+    "why": "Visitors at a Florida café can give capybaras head scratches.",
+    "quote": "A capybara café in St. Augustine, Florida"
+   }
+  ],
+  [
+   {
+    "id": "drawn-hot-tub",
+    "why": "Japanese zoos give capybaras hot spring baths.",
+    "quote": "In Japan, Izu Shaboten Zoo and other zoos"
+   },
+   {
+    "id": "drawn-teddy-bear",
+    "why": "The bathing capybaras led to plush toys and other merchandise.",
+    "quote": "These capybaras spawned a series of merchandise"
+   },
+   {
+    "id": "drawn-smartphone",
+    "why": "A capybara song became a hit on TikTok in 2022.",
+    "quote": "A song about capybaras was released"
+   },
+   {
+    "id": "drawn-buddha-statue",
+    "why": "People call their calm personality \"buddha-like\".",
+    "quote": "Capybaras have gained a reputation as a symbol of calm"
+   },
+   {
+    "id": "flag",
+    "why": "Social media users made them a joking symbol of class struggle.",
+    "quote": "This inspired social media users to jokingly adopt"
+   }
+  ]
+ ]
+}

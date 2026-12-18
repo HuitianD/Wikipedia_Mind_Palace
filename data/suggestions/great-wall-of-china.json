@@ -1,0 +1,222 @@
+{
+ "title": "Great Wall of China",
+ "model": "claude-opus-5-5",
+ "stops": [
+  [
+   {
+    "id": "drawn-great-wall",
+    "why": "Fortifications protected China's northern borders from nomadic groups.",
+    "quote": "They were built across the historical northern borders"
+   },
+   {
+    "id": "campfire",
+    "why": "Smoke or fire carried signals along the wall.",
+    "quote": "To aid in defense, the Great Wall utilized watchtowers"
+   },
+   {
+    "id": "drawn-camel",
+    "why": "Goods on the Silk Road were taxed at the wall.",
+    "quote": "Other purposes of the Great Wall have included border"
+   },
+   {
+    "id": "trophy",
+    "why": "In 2007 it was voted one of the New 7 Wonders.",
+    "quote": "It is a UNESCO World Heritage Site"
+   },
+   {
+    "id": "bookshelf",
+    "why": "Sima Qian's historical Records already used the term \"Long Wall\".",
+    "quote": "In Chinese histories, the term \"Long Wall(s)\""
+   }
+  ],
+  [
+   {
+    "id": "sword",
+    "why": "Early walls had to withstand small arms like swords and spears.",
+    "quote": "Built to withstand the attack of small arms"
+   },
+   {
+    "id": "crown",
+    "why": "The First Emperor tore down inner walls and joined the northern ones.",
+    "quote": "The state of Qin emerged victorious in 221 BC"
+   },
+   {
+    "id": "drawn-wheelbarrow",
+    "why": "Materials were hard to transport, so builders used local stone and earth.",
+    "quote": "Transporting the large quantity of materials required"
+   },
+   {
+    "id": "drawn-stack-of-bricks",
+    "why": "Ming walls were stronger because of bricks and stone.",
+    "quote": "Unlike the earlier fortifications, the Ming construction"
+   },
+   {
+    "id": "drawn-watchtower",
+    "why": "General Qi Jiguang oversaw 1,200 new towers between 1567 and 1570.",
+    "quote": "Under general Qi Jiguang's supervision"
+   }
+  ],
+  [
+   {
+    "id": "drawn-shovel",
+    "why": "The Liaodong Wall was mostly an earth dike with moats.",
+    "quote": "While stones and tiles were sometimes used here"
+   },
+   {
+    "id": "bow",
+    "why": "Manchu raiders crossed the wall many times before the conquest.",
+    "quote": "Before this time, the Manchus had crossed"
+   },
+   {
+    "id": "door",
+    "why": "General Wu Sangui opened the gates at Shanhai Pass to the Manchus.",
+    "quote": "The gates at Shanhai Pass were opened"
+   },
+   {
+    "id": "drawn-willow-tree",
+    "why": "The Qing built the Willow Palisade to keep Han Chinese out of Manchuria.",
+    "quote": "Construction nevertheless persisted with projects"
+   },
+   {
+    "id": "drawn-boot",
+    "why": "Ibn Battuta wrote that the wall was \"sixty days' travel\" away.",
+    "quote": "He wrote that the wall is \"sixty days' travel\""
+   }
+  ],
+  [
+   {
+    "id": "ship",
+    "why": "Portuguese ships reached Ming China, and stories of the wall reached Europe.",
+    "quote": "Soon after the Portuguese reached Ming China"
+   },
+   {
+    "id": "quill",
+    "why": "João de Barros wrote one of Europe's earliest descriptions in 1563.",
+    "quote": "Possibly one of the earliest European descriptions"
+   },
+   {
+    "id": "chapel",
+    "why": "Jesuit brother Bento de Góis entered China through the wall in 1605.",
+    "quote": "Perhaps the first recorded instance of a European"
+   },
+   {
+    "id": "balloon",
+    "why": "Modest early accounts later swelled into hyperbole.",
+    "quote": "Early European accounts were mostly modest"
+   },
+   {
+    "id": "suitcase",
+    "why": "After the Opium Wars, the wall became a main attraction for tourists.",
+    "quote": "When China opened its borders to foreign merchants"
+   }
+  ],
+  [
+   {
+    "id": "abacus",
+    "why": "A survey counted 10,051 wall sections and 29,510 buildings.",
+    "quote": "In 2012, based on existing research"
+   },
+   {
+    "id": "horse",
+    "why": "One remote Han post's name means \"horses losing their way\".",
+    "quote": "Ruins of the remotest Han border posts"
+   },
+   {
+    "id": "drawn-signpost",
+    "why": "At Piantou Pass the wall splits into an Outer and an Inner wall.",
+    "quote": "There, at Piantou Pass"
+   },
+   {
+    "id": "drawn-season-ticket",
+    "why": "Badaling now admits at most 65,000 visitors per day.",
+    "quote": "The Badaling Great Wall saw nearly 10 million"
+   },
+   {
+    "id": "helmet",
+    "why": "Many guards at Juyong Pass defended the capital Beijing.",
+    "quote": "South of Badaling is the Juyong Pass"
+   }
+  ],
+  [
+   {
+    "id": "mountain",
+    "why": "At Jinshanling the wall climbs extremely steep slopes.",
+    "quote": "One of the most striking sections"
+   },
+   {
+    "id": "drawn-trowel",
+    "why": "Mutianyu was among the first sections renovated after the Cultural Revolution.",
+    "quote": "This section was one of the first to be renovated"
+   },
+   {
+    "id": "drawn-dragon",
+    "why": "Where the wall meets the sea, it is called \"Old Dragon Head\".",
+    "quote": "The part of the wall inside Shanhai Pass"
+   },
+   {
+    "id": "drawn-stone-bridge",
+    "why": "Jiumenkou is the only part of the wall built as a bridge.",
+    "quote": "15 km (9 mi) northeast from Shanhaiguan"
+   },
+   {
+    "id": "satellite",
+    "why": "GPS and infrared range finders revealed 180 km of hidden wall.",
+    "quote": "In 2009, 180 km of previously unknown"
+   }
+  ],
+  [
+   {
+    "id": "drawn-rice-bowl",
+    "why": "Sticky rice soup mixed with lime made the mortar.",
+    "quote": "Sticky rice mortar, consisting of sticky rice soup"
+   },
+   {
+    "id": "skull",
+    "why": "Despite the legend, no human bones are in the wall.",
+    "quote": "no human bones or body parts were ever"
+   },
+   {
+    "id": "lighthouse",
+    "why": "Signal towers stood on hilltops so that everyone could see them.",
+    "quote": "Signal towers were built upon hill tops"
+   },
+   {
+    "id": "drawn-spray-can",
+    "why": "Some sections suffer from graffiti and vandalism.",
+    "quote": "Sections of the wall are also prone to graffiti"
+   },
+   {
+    "id": "drawn-excavator",
+    "why": "In 2023, workers widened a gap as a shortcut for their digger.",
+    "quote": "A section of the wall in Shanxi province"
+   }
+  ],
+  [
+   {
+    "id": "moon",
+    "why": "Nobody can see the wall from here with the naked eye.",
+    "quote": "The Great Wall of China cannot be seen"
+   },
+   {
+    "id": "drawn-hairbrush",
+    "why": "From the Moon, it looks as thin as a hair 3 km away.",
+    "quote": "The apparent width of the Great Wall"
+   },
+   {
+    "id": "postbox",
+    "why": "A 1754 letter by William Stukeley contains an early version of the myth.",
+    "quote": "One of the earliest known references to the myth"
+   },
+   {
+    "id": "drawn-astronaut",
+    "why": "Yang Liwei, China's first astronaut, could not see the wall.",
+    "quote": "Yang Liwei, China's first astronaut"
+   },
+   {
+    "id": "drawn-camera",
+    "why": "Leroy Chiao took a photo from space but was unsure it showed the wall.",
+    "quote": "Leroy Chiao, a Chinese-American astronaut, took"
+   }
+  ]
+ ]
+}

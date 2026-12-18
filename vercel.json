@@ -2,7 +2,7 @@
   "functions": {
     "api/suggest.js": {
       "maxDuration": 120,
-      "includeFiles": "data/drawn/**"
+      "includeFiles": "data/{drawn,suggestions}/**"
     },
     "api/draw.js": {
       "maxDuration": 120,

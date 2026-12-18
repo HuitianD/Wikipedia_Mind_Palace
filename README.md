@@ -154,7 +154,7 @@ with kit objects.
 - **On the deployed site:** in the MongoDB collection `drawn_objects`, next to the study's collections but
   separate from them. Without `MONGODB_URI` the site still draws, but forgets the drawings.
 
-A palace file (*Export*) carries the drawings it uses, so it opens anywhere. A new article costs roughly
+A palace file (*Export*) carries the drawings it uses. A new article costs roughly
 $0.03 in API credit, for reading the text and for the drawings, and less as more objects can be reused. To use
 another model, set `MIND_PALACE_MODEL`: Claude Opus 5.5 draws more finely, but costs about 20 times as much.
 
@@ -168,7 +168,7 @@ one palace listed in `data/palaces/index.json`, and the one Experiment opens (se
 
 Nine more are kept in the project but not shown: Black hole, Great Wall of China, Honey bee, Jazz, Leonardo
 da Vinci, Photosynthesis, Roman Empire, Solar System, Volcano. `.vercelignore` keeps their files off the
-site. To look at one, sign in to Explore and use *Open a palace file*. To put one on the site (at `/?article=…`), add its file
+site. To put one on the site (at `/?article=…`), add its file
 name to `READY` in `scripts/build-palace.mjs`, run `npm run build-palace -- --index`, and add a
 `!data/palaces/<file>` line to `.vercelignore`.
 
