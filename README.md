@@ -310,8 +310,9 @@ There is one shared account, set with two environment variables:
 
 - `EXPLORE_USER` and `EXPLORE_PASSWORD`, in `.env` on your own computer and in the Vercel project's
   settings for the site. This repository is public, so never write them in a file that is committed.
-- On the deployed site Explore is hidden until both of them and `ANTHROPIC_API_KEY` are set. On your own
-  computer it is open when they are not set.
+- The deployed site says that Explore is not set up until both of them are set. Without `ANTHROPIC_API_KEY`
+  signing in works, but objects are only matched by keywords. On your own computer Explore is open when they
+  are not set.
 
 The check happens on the server (`lib/access.js`, `api/login.js`, `api/suggest.js`): hiding the form in the
 browser would not protect the key. A sign-in lasts 7 days. Changing the password signs everybody out.

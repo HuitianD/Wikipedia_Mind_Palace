@@ -5,8 +5,8 @@
 //   POST  Body: { title, chunks: [{ heading, text }] } → Claude's object suggestions.
 //
 // Claude costs money, so POST is refused without a sign-in (api/login.js, lib/access.js).
-// The deployed site offers Explore only when the sign-in and ANTHROPIC_API_KEY are both set
-// there. The Experiment mode never comes here.
+// The deployed site offers Explore once the sign-in is set up there. Without ANTHROPIC_API_KEY
+// it matches objects by keywords. The Experiment mode never comes here.
 import { readInput, suggestWithClaude, describeError } from '../lib/palace-ai.js';
 import { savedObjects } from '../lib/object-store.js';
 import { DEPLOYED, mayUseClaude, signedIn, signInConfigured, signInRequired } from '../lib/access.js';
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET') {
     return res.status(200).json({
-      explore: !DEPLOYED || (signInConfigured() && hasKey()),
+      explore: !DEPLOYED || signInConfigured(),
       claude: hasKey(),
       signIn: signInRequired(),
       signedIn: signedIn(req),

@@ -233,17 +233,17 @@ function showLanding() {
 
 /** Show the parts of the start page that belong to this mode, and to what this server offers. */
 function renderLandingMode() {
-  const explore = MODE === 'explore' && site.known && site.explore;
+  const chosen = MODE === 'explore';
+  const explore = chosen && site.known && site.explore; // the server may not be set up for it yet
   const locked = explore && needsSignIn();
-  $('#mode-explore').hidden = !(site.known && site.explore); // off until the server is set up for it
-  for (const [id, on] of [['#mode-experiment', !explore], ['#mode-explore', explore]]) {
+  for (const [id, on] of [['#mode-experiment', !chosen], ['#mode-explore', chosen]]) {
     $(id).classList.toggle('on', on);
     if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
   }
   const note = $('#explore-note');
   note.hidden = true;
-  if (MODE === 'explore' && site.known && !site.explore) {
-    note.textContent = 'Explore is not available right now. You can try the experiment.';
+  if (chosen && site.known && !site.explore) {
+    note.textContent = 'Explore is not set up on this server yet. You can try the experiment.';
     note.hidden = false;
   } else if (locked) {
     note.textContent = 'Explore uses the Claude API, which costs money, so it needs a sign-in.';
@@ -256,7 +256,7 @@ function renderLandingMode() {
   $('#search-form').hidden = !explore || locked;
   $('#signed-in').hidden = !(explore && site.signedIn);
   $('#open-file').hidden = !explore || locked;
-  $('#experiment').hidden = explore;
+  $('#experiment').hidden = chosen;
   document.querySelector('.alt').hidden = $('#open-file').hidden;
 }
 
