@@ -10,14 +10,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import suggest from './api/suggest.js';
 import study from './api/study.js';
+import login from './api/login.js';
+import draw from './api/draw.js';
 
-const API = { '/api/suggest': suggest, '/api/study': study };
+const API = { '/api/suggest': suggest, '/api/study': study, '/api/login': login, '/api/draw': draw };
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8000;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 const PRIVATE = /^\/(node_modules|lib|scripts|\.env|\.git|\.claude|server\.mjs|package)/;
 

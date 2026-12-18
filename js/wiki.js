@@ -83,7 +83,7 @@ const DOT = '․';
 
 export function trimText(text, budget) {
   if (text.length <= budget * 1.15) return { text, trimmed: false };
-  const safe = text.replace(ABBR, (m) => m.replace(/\./g, DOT));
+  const safe = text.replace(ABBR, (m) => m.replace(/\./g, DOT)).replace(/(\d)\.(?=\d)/g, `$1${DOT}`); // 97.8 is one number
   const out = trimSentences(safe, budget);
   return { text: out.replaceAll(DOT, '.'), trimmed: true };
 }
@@ -188,5 +188,6 @@ export function chunkArticle(extract, { maxChunks = 8, minChars = 400, budget = 
   });
 }
 
+/** The text of a chunk as the reader first sees it (the short version of a trimmed section). */
 export const chunkPlainText = (chunk) =>
-  chunk.parts.map((p) => `${p.heading} ${p.full}`).join(' ');
+  chunk.parts.map((p) => `${p.heading} ${p.text ?? p.full}`).join(' ');

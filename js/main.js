@@ -1,28 +1,28 @@
 import { Room } from './room.js';
 import { parseTitle, searchTitles, fetchArticle, chunkArticle } from './wiki.js';
-import { THEMES, pickTheme, suggestObjects, explain } from './mapper.js';
-import { OBJECTS, OBJECT_BY_ID, THEME_BY_ID } from './catalog.js';
-import { study, bootStudy, log as studyLog, saveStudy, finishEarly, leaveStudy, notice as studyNotice } from './study.js';
+import { suggestObjects, explain } from './mapper.js';
+import { OBJECTS, OBJECT_BY_ID, ROOM } from './catalog.js';
+import { addDrawing, fewAtATime } from './drawn.js';
+import { study, bootStudy, startTrial, log as studyLog, saveStudy, finishEarly, leaveStudy, notice as studyNotice } from './study.js';
 import { findAnchors, sentences } from './anchors.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const paras = (t) => t.split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
-const STORE_KEY = 'wmp.palace.v1';
 
-// The deployed site is the study and nothing else: every address opens the study sign-in,
-// and there is no start page, Demo or Explore (api/suggest.js says so: studyOnly).
-// When you run the app yourself, there are three modes, chosen by the address:
-//   demo    (/)          the ready-made palaces only. No Claude, so it can be public.
-//   explore (/?explore)  a palace for any Wikipedia article, with Claude. Only where the app
-//                        runs on your own computer; the deployed site does not offer it
-//                        (api/suggest.js). /?article=… also lands here.
-//   study   (/?study)    the timed user-study session, with its own sign-in (js/study.js).
+// Three modes, chosen by the address. The start page shows the first two:
+//   experiment (/)       the reading session of the user study, for anyone to try: the same
+//                        instructions, article (Chasse-galerie) and timer. No Claude, no
+//                        sign-in, and nothing is recorded (startTrial in js/study.js).
+//   explore (/?explore)  a palace for any Wikipedia article, with Claude. Asks for a sign-in,
+//                        because Claude costs money (api/login.js). /?article=… also lands here.
+//   study   (/?study)    the real user-study session, with its own sign-in (js/study.js).
+//                        Not linked from the start page; only people with the link open it.
 const params = new URLSearchParams(location.search);
-let MODE = params.has('study') ? 'study' : params.has('explore') || params.has('article') ? 'explore' : 'demo';
+const MODE = params.has('study') ? 'study' : params.has('explore') || params.has('article') ? 'explore' : 'experiment';
 
 const room = new Room($('#scene'));
-room.setTheme(THEMES.library);
+room.setTheme(ROOM); // the same room for every article
 room.onPick = (i) => onPick(i);
 window.mindPalaceRoom = room; // for debugging in the console
 
@@ -32,31 +32,43 @@ const inStudy = () => !!study.session;
 
 // ---- persistence --------------------------------------------------------------
 
+// Only study sessions are kept. Any other palace lasts as long as the page is open;
+// Export saves it to a file.
 function save() {
-  if (inStudy()) { saveStudy(palace); return; }
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(palace)); } catch { /* private mode etc. */ }
-}
-function loadSaved() {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; }
+  if (inStudy()) saveStudy(palace);
 }
 
 // ---- small UI helpers --------------------------------------------------------------
 
 const panel = $('#panel');
 
+let fadeTimer = null;
+const stopFade = () => { clearTimeout(fadeTimer); panel.classList.remove('leaving'); };
+
 function openPanel(html) {
+  stopFade();
   panel.innerHTML = html;
   panel.hidden = false;
   panel.scrollTop = 0;
   const wide = window.innerWidth >= 760;
   const r = panel.getBoundingClientRect();
-  room.setInset(wide ? Math.round(r.width + 24) : 0, wide ? 0 : Math.round(r.height + 8));
+  room.setInset(wide ? Math.round(r.width + 24) : 0, wide ? 0 : Math.round(r.height + 8),
+    wide ? 0 : Math.round($('#topbar').getBoundingClientRect().bottom));
 }
 function closePanel() {
+  stopFade();
   panel.hidden = true;
   room.setInset(0, 0);
 }
-window.addEventListener('resize', () => { if (!panel.hidden) openPanel(panel.innerHTML); });
+/** Close the panel gently while the reader is walking: nothing in the room may jump. */
+function fadePanel() {
+  stopFade();
+  if (panel.contains(document.activeElement)) document.activeElement.blur();
+  panel.classList.add('leaving');
+  room.easeInset(0.6);
+  fadeTimer = setTimeout(() => { stopFade(); panel.hidden = true; }, 600);
+}
+window.addEventListener('resize', () => { if (!panel.hidden && !panel.classList.contains('leaving')) openPanel(panel.innerHTML); });
 
 let toastTimer = null;
 function toast(msg, ms = 5000) {
@@ -111,7 +123,8 @@ function runMarks(paragraphs, list) {
   return marks;
 }
 
-function chunkHtml(chunk, expanded, marks = []) {
+/** `unseen`: candidates whose sentence is cut from the short version; the link to the full text lights up for them. */
+function chunkHtml(chunk, expanded, marks = [], unseen = []) {
   let lastSection = null;
   const body = chunk.parts.map((p) => {
     const showHead = chunk.parts.length > 1 && p.heading !== lastSection;
@@ -120,7 +133,7 @@ function chunkHtml(chunk, expanded, marks = []) {
     return `${showHead ? `<h4>${esc(p.heading)}</h4>` : ''}${text}`;
   }).join('');
   const more = chunk.parts.some((p) => p.trimmed)
-    ? `<button class="link" data-act="expand">${expanded ? 'Show the short version' : 'Read the full section'}</button>`
+    ? `<button class="link${unseen.length ? ' anchor' : ''}" data-a="${unseen.join(' ')}" data-act="expand">${expanded ? 'Show the short version' : 'Read the full section'}</button>`
     : '';
   return `<div class="article">${body}</div>${more}`;
 }
@@ -159,7 +172,8 @@ function renderTopbar() {
   }
   if (inStudy()) {
     bar.innerHTML = `
-      ${study.home ? '<button data-top="home" class="back" title="Leave the study and go to the start page">← Leave study</button>' : ''}
+      ${study.session.trial ? '<button data-top="home" class="back" title="Stop here and go back to the start page">← Start page</button>'
+        : study.home ? '<button data-top="home" class="back" title="Leave the study and go to the start page">← Leave study</button>' : ''}
       <div class="brand">🏛️ <span>Mind Palace</span></div>
       <div class="title"><span class="title-text">${esc(palace.title)}</span>
         <span class="meta">${complete ? `${total} stops` : `${placed}/${total} objects placed`}</span></div>
@@ -168,17 +182,12 @@ function renderTopbar() {
     return;
   }
 
-  // a palace with a setting of its own (the study article) keeps it in the list
-  const themeOptions = Object.entries(THEMES[palace.theme] ? THEMES : { ...THEMES, [palace.theme]: THEME_BY_ID[palace.theme] }).map(([id, t]) =>
-    `<option value="${id}" ${id === palace.theme ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   // the way back to the start page sits on the left, apart from the buttons that act on this palace
-  const back = MODE === 'explore' && site.explore ? 'Start page' : 'All palaces';
   bar.innerHTML = `
-    <button data-top="new" class="back" title="Leave this palace and go back to the ${back === 'All palaces' ? 'list of ready-made palaces' : 'start page'}">← ${back}</button>
+    <button data-top="new" class="back" title="Leave this palace and go back to the start page">← Start page</button>
     <div class="brand">🏛️ <span>Mind Palace</span></div>
     <div class="title"><a href="${esc(palace.url)}" target="_blank" rel="noopener">${esc(palace.title)}</a>
       <span class="meta">${complete ? `${total} stops` : `${placed}/${total} objects placed`}</span></div>
-    <label class="theme" title="${esc(palace.themeReason || '')}">Setting <select id="theme-select">${themeOptions}</select></label>
     <nav>
       ${modeButtons}
       ${complete ? `<button data-top="recall" class="${view.mode === 'recall' ? 'on' : ''}">Recall test</button>` : ''}
@@ -197,19 +206,6 @@ $('#topbar').addEventListener('click', (e) => {
   if (act === 'home') leaveStudy();
   if (act === 'finish') finishEarly();
 });
-$('#topbar').addEventListener('change', (e) => {
-  if (e.target.id !== 'theme-select') return;
-  palace.theme = e.target.value;
-  palace.themeReason = null;
-  room.setTheme(THEME_BY_ID[palace.theme]);
-  room.setPathVisible(true);
-  // the stops moved with the building: point the camera at the right place again
-  if (view.mode === 'build') { syncCandidates(); room.focusSlot(view.index, undefined, true); }
-  else if (view.mode === 'read' || view.mode === 'recall') room.focusSlot(view.index);
-  else if (view.mode === 'walk') room.entrance();
-  else room.overview();
-  save();
-});
 
 function setHint(text) {
   const h = $('#hint');
@@ -224,45 +220,44 @@ function showLanding() {
   view = { mode: 'landing' };
   room.mode = 'landing';
   room.setSlotCount(0);
-  room.setTheme(THEMES.library);
   room.setPathVisible(true);
   room.entrance(1.2);
   closePanel();
   setHint('');
   renderTopbar();
   $('#landing').hidden = false;
-  const saved = loadSaved();
-  const resume = $('#resume');
-  resume.hidden = !saved?.chunks?.length;
-  if (saved?.title) resume.textContent = `Resume “${saved.title}”`;
   renderLandingMode();
   if (!$('#search-form').hidden) $('#q').focus();
+  else if (!$('#explore-signin').hidden) $('#explore-signin').elements.user.focus();
 }
 
 /** Show the parts of the start page that belong to this mode, and to what this server offers. */
 function renderLandingMode() {
   const explore = MODE === 'explore' && site.known && site.explore;
-  $('#mode-explore').hidden = !(site.known && site.explore); // no Explore tab on the deployed site
-  for (const [id, on] of [['#mode-demo', !explore], ['#mode-explore', explore]]) {
+  const locked = explore && needsSignIn();
+  $('#mode-explore').hidden = !(site.known && site.explore); // off until the server is set up for it
+  for (const [id, on] of [['#mode-experiment', !explore], ['#mode-explore', explore]]) {
     $(id).classList.toggle('on', on);
     if (on) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
   }
   const note = $('#explore-note');
   note.hidden = true;
   if (MODE === 'explore' && site.known && !site.explore) {
-    note.textContent = 'Building a palace for a new article is only available when the app runs on your own computer. Here you can try the ready-made palaces.';
+    note.textContent = 'Explore is not available right now. You can try the experiment.';
+    note.hidden = false;
+  } else if (locked) {
+    note.textContent = 'Explore uses the Claude API, which costs money, so it needs a sign-in.';
     note.hidden = false;
   } else if (explore && !site.claude) {
-    note.textContent = 'No Claude API key on this server: the setting and objects are matched by keywords.';
+    note.textContent = 'No Claude API key on this server: the objects are matched by keywords.';
     note.hidden = false;
   }
-  $('#landing-lead').textContent = explore
-    ? 'Turn any Wikipedia article into a room. A theme and objects will be generated according to the article; you choose, and retrace the path later to remember it.'
-    : 'Turn a Wikipedia article into a room. Each section becomes an object you choose, placed along a path. Retrace the path later to remember it. Pick an article below to try it.';
-  $('#search-form').hidden = !explore;
-  $('#open-file').hidden = !explore;
-  $('#ready-title').textContent = explore ? 'Or a ready-made palace' : 'Ready-made palaces';
-  document.querySelector('.alt').hidden = $('#resume').hidden && $('#open-file').hidden;
+  $('#explore-signin').hidden = !locked;
+  $('#search-form').hidden = !explore || locked;
+  $('#signed-in').hidden = !(explore && site.signedIn);
+  $('#open-file').hidden = !explore || locked;
+  $('#experiment').hidden = explore;
+  document.querySelector('.alt').hidden = $('#open-file').hidden;
 }
 
 function showError(msg) {
@@ -276,17 +271,26 @@ function setLoading(msg) {
   $('#loading-text').textContent = msg || '';
 }
 
-/** Ask the server (api/suggest.js) for Claude's theme + object suggestions. */
+class SignInNeeded extends Error {
+  constructor() { super('Your sign-in has ended. Please sign in again.'); }
+}
+
+/**
+ * Ask the server (api/suggest.js) for Claude's object suggestions. Claude gets the
+ * short version of each section, the one the reader sees, so every object stands for
+ * something that is on the page.
+ */
 async function requestClaude(title, chunks) {
   const res = await fetch('api/suggest', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       title,
-      chunks: chunks.map((c) => ({ heading: c.heading, text: c.parts.map((p) => `${p.heading}\n${p.full}`).join('\n\n') })),
+      chunks: chunks.map((c) => ({ heading: c.heading, text: c.parts.map((p) => `${p.heading}\n${p.text}`).join('\n\n') })),
     }),
   });
   if (!res.ok) {
+    if (res.status === 401) { site.signedIn = false; throw new SignInNeeded(); }
     const body = await res.json().catch(() => null);
     throw new Error(body?.error || (res.status === 404 || res.status === 501 ? 'no AI server running' : `server returned ${res.status}`));
   }
@@ -302,19 +306,20 @@ function keywordSuggestions(chunks) {
   });
 }
 
-// What this server offers (GET api/suggest): Explore mode at all, and Claude for it.
-// The deployed site answers explore: false. A plain file server has no such endpoint;
+// What this server offers (GET api/suggest): Explore mode at all, Claude for it, and
+// whether it needs a sign-in. A plain file server has no such endpoint;
 // Explore then works with keyword suggestions, which cost nothing.
-const site = { known: false, explore: true, claude: false, studyOnly: false };
+const site = { known: false, explore: true, claude: false, signIn: false, signedIn: false, deployed: false };
+const needsSignIn = () => site.signIn && !site.signedIn;
 const siteReady = fetch('api/suggest')
   .then((r) => (r.ok ? r.json() : null))
-  .then((j) => { if (j) Object.assign(site, { explore: !!j.explore, claude: !!j.claude, studyOnly: !!j.studyOnly }); })
+  .then((j) => { for (const k of ['explore', 'claude', 'signIn', 'signedIn', 'deployed']) if (j) site[k] = !!j[k]; })
   .catch(() => {})
   .then(() => { site.known = true; if (view.mode === 'landing') renderLandingMode(); });
 
 // ---- ready-made palaces ---------------------------------------------------------------
 // Articles listed in data/palaces/index.json were built ahead of time
-// (scripts/build-palace.mjs): their chunks, setting and object suggestions are fixed,
+// (scripts/build-palace.mjs): their chunks and object suggestions are fixed,
 // so they open at once. Claude is only asked about articles that are not on the list.
 
 let readyList = null;
@@ -331,7 +336,7 @@ async function openReady(entry) {
     const res = await fetch(entry.file, { cache: 'no-cache' });
     if (!res.ok) return false;
     const p = await res.json();
-    if (!Array.isArray(p.chunks) || !p.chunks.length || !THEME_BY_ID[p.theme]) return false;
+    if (!Array.isArray(p.chunks) || !p.chunks.length) return false;
     p.chunks.forEach((c) => { c.objectId = null; });
     loadPalace({ ...p, ready: true, createdAt: new Date().toISOString(), recallSessions: [] });
     return true;
@@ -353,22 +358,20 @@ async function buildFromArticle(getArticle) {
     if (!chunks.length) throw new Error('That article has no readable sections.');
 
     await siteReady;
-    setLoading(site.claude ? 'Picking up theme and objects…' : 'Matching objects to each section…');
-    let theme;
-    let themeReason = null;
+    setLoading(site.claude ? 'Choosing objects for each section…' : 'Matching objects to each section…');
     let perChunk;
     let suggestedBy;
+    let objects = [];
     try {
       if (!site.claude) throw new Error('no Claude API key on this server');
       const ai = await requestClaude(article.title, chunks);
-      theme = ai.theme;
-      themeReason = ai.themeReason;
       perChunk = ai.chunks.map((c) => c.suggestions);
-      suggestedBy = { source: 'claude', model: ai.model, at: new Date().toISOString() };
+      objects = ai.objects || [];
+      suggestedBy = { source: 'claude', model: ai.model, read: 'short', at: new Date().toISOString() };
     } catch (err) {
-      theme = pickTheme(chunks);
+      if (err instanceof SignInNeeded) { pendingArticle = article.title; renderLandingMode(); throw err; }
       perChunk = keywordSuggestions(chunks);
-      suggestedBy = { source: 'keywords', at: new Date().toISOString(), note: err.message };
+      suggestedBy = { source: 'keywords', read: 'short', at: new Date().toISOString(), note: err.message };
       toast(`Claude suggestions unavailable (${err.message.replace(/\.$/, '')}). Using keyword suggestions instead.`);
     }
 
@@ -377,13 +380,14 @@ async function buildFromArticle(getArticle) {
       version: 2,
       title: article.title,
       url: article.url,
-      theme,
-      themeReason,
+      theme: ROOM.id,
       suggestedBy,
       createdAt: new Date().toISOString(),
       chunks: chunks.map((c, i) => ({ ...c, suggestions: perChunk[i], objectId: null })),
+      objects,
       recallSessions: [],
     });
+    drawMissing(palace); // goes on in the background while the reader starts
   } catch (err) {
     showError(err.message || String(err));
   } finally {
@@ -397,24 +401,72 @@ const startFromTitle = async (input) => {
   showError('');
   const ready = await findReady(title);
   if (ready && await openReady(ready)) return;
-  if (MODE !== 'explore') return showError('That palace could not be opened. Please try another one.');
-  // anything that is not ready-made is built live, which the deployed site does not offer
+  if (MODE !== 'explore') return showError('That palace could not be opened. Please try again.');
+  // anything that is not ready-made is built live, which needs Claude and so a sign-in
   await siteReady;
-  if (!site.explore) return showError(`“${title}” is not one of the ready-made palaces.`);
+  if (!site.explore) return showError(`Explore is not available right now, so a palace for “${title}” cannot be built.`);
+  if (needsSignIn()) { pendingArticle = title; renderLandingMode(); return; }
   buildFromArticle(() => fetchArticle(title));
 };
-const startSample = () => startFromTitle('Honey bee');
 
-// the ready-made articles, as buttons on the landing page
-readyPalaces().then((list) => {
-  if (!list.length) return;
-  $('#ready-list').innerHTML = list.map((p) =>
-    `<button type="button" data-ready="${esc(p.title)}" title="${esc(THEME_BY_ID[p.theme]?.name || '')}, ${p.stops} stops">${esc(p.title)}</button>`).join('');
-  $('#ready').hidden = false;
+// ---- sign-in for Explore ----------------------------------------------------------------
+
+let pendingArticle = null; // asked for before signing in; opened right after
+
+$('#explore-signin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  showError('');
+  try {
+    const res = await fetch('api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: form.elements.user.value, password: form.elements.password.value }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || `Sign-in failed (${res.status}).`);
+    site.signedIn = true;
+    form.reset();
+    renderLandingMode();
+    $('#q').focus();
+    const title = pendingArticle;
+    pendingArticle = null;
+    if (title) { $('#q').value = title; startFromTitle(title); }
+  } catch (err) {
+    showError(err instanceof TypeError ? 'Could not reach the server. Please try again.' : err.message);
+  } finally {
+    button.disabled = false;
+  }
 });
-$('#ready-list').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-ready]')?.dataset.ready;
-  if (t) startFromTitle(t);
+$('#sign-out').addEventListener('click', async () => {
+  const ok = await fetch('api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"signOut":true}' }).then((r) => r.ok, () => false);
+  if (!ok) return showError('Could not sign out. Please try again.');
+  site.signedIn = false;
+  showError('');
+  renderLandingMode();
+});
+
+// what js/study.js needs from this page to run a session
+const studyHooks = {
+  room,
+  previewPalace,
+  startPalace: (p) => loadPalace(p),
+  getPalace: () => palace,
+  lockPalace: () => { hideCandidates(); closePanel(); setHint(''); $('#topbar').hidden = true; room.mode = 'landing'; },
+};
+
+$('#start-experiment').addEventListener('click', async (e) => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  showError('');
+  try {
+    await startTrial(studyHooks);
+  } catch {
+    showError('The experiment could not be opened. Please check your internet connection and try again.');
+  } finally {
+    button.disabled = false;
+  }
 });
 
 $('#search-form').addEventListener('submit', (e) => {
@@ -422,7 +474,6 @@ $('#search-form').addEventListener('submit', (e) => {
   $('#suggestions').hidden = true;
   startFromTitle($('#q').value);
 });
-$('#resume').addEventListener('click', () => { const p = loadSaved(); if (p) loadPalace(p); });
 $('#open-file').addEventListener('click', () => $('#file-input').click());
 $('#file-input').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -470,7 +521,6 @@ function previewPalace(p) {
   hideCandidates();
   palace = p;
   $('#landing').hidden = true;
-  room.setTheme(THEME_BY_ID[p.theme] || THEMES.library);
   room.setSlotCount(p.chunks.length);
   p.chunks.forEach((c, i) => room.placeObject(i, c.objectId, false));
   room.setPathVisible(true);
@@ -481,12 +531,70 @@ function previewPalace(p) {
 }
 
 function loadPalace(p) {
+  // objects Claude drew for this palace travel with it; what is not a proper drawing is left out
+  const drawn = (Array.isArray(p.objects) ? p.objects : []).map(addDrawing).filter(Boolean);
+  p.objects = [...new Map(drawn.map((d) => [d.id, d])).values()];
+  for (const c of p.chunks) if (c.objectId && !OBJECT_BY_ID[c.objectId]) c.objectId = null;
   previewPalace(p);
   palace.recallSessions ||= [];
   save();
   const next = p.chunks.findIndex((c) => !c.objectId);
   if (next === -1) showComplete();
   else goBuild(next);
+}
+
+// ---- objects drawn in the background --------------------------------------------------
+// Where the kit has nothing that fits, a suggestion carries `draw`: what Claude would like
+// to see there. Those objects are drawn (api/draw.js) while the reader is already building,
+// the first stops first. Until then, or if it fails, the suggestion's `id` stands in: an
+// object from the kit, or nothing.
+
+const beingDrawn = new Set(); // suggestions on the way
+let refreshLater = false;
+
+async function requestDrawing(wish) {
+  const res = await fetch('api/draw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wish) });
+  if (res.status === 401) throw new SignInNeeded();
+  return res.ok ? addDrawing((await res.json()).object) : null;
+}
+
+async function drawMissing(p) {
+  const jobs = p.chunks.flatMap((chunk) => chunk.suggestions.filter((s) => s.draw).map((s) => ({ chunk, s })));
+  jobs.forEach(({ s }) => beingDrawn.add(s));
+  if (jobs.length) refreshStop(p.chunks[view.index]); // say so at the stop that is open
+  const asked = new Map(); // two stops can wait for the same object: ask for it once
+  let stopped = false;
+  await fewAtATime(jobs, 4, async ({ chunk, s }) => {
+    // no need to pay for a drawing nobody will see
+    if (!stopped && palace === p && !chunk.objectId) {
+      try {
+        const { name, look } = s.draw;
+        if (!asked.has(name)) asked.set(name, requestDrawing({ title: p.title, name, look, detail: s.why }));
+        const drawing = await asked.get(name);
+        if (drawing) {
+          if (!p.objects.some((o) => o.id === drawing.id)) p.objects.push(drawing);
+          // if the reader has already chosen the stand-in, both stay on offer
+          if (s.id && s.id === chunk.objectId) chunk.suggestions.push({ id: s.id, why: s.why });
+          s.id = drawing.id;
+        }
+      } catch (err) { // offline or no usable drawing: the stand-in stays
+        if (err instanceof SignInNeeded) stopped = true;
+      }
+    }
+    delete s.draw;
+    beingDrawn.delete(s);
+    if (palace === p) refreshStop(chunk);
+  });
+}
+
+/** A drawing arrived (or failed): show it if its stop is open, but not under the reader's pointer. */
+function refreshStop(chunk) {
+  if (view.mode !== 'build' || palace.chunks[view.index] !== chunk || view.advancing) return;
+  if (hotCand !== null || room.cand?.landing) { refreshLater = true; return; }
+  refreshLater = false;
+  const top = panel.scrollTop;
+  renderBuild();
+  panel.scrollTop = top;
 }
 
 const usedIds = (except) => new Set(palace.chunks.filter((c, i) => i !== except && c.objectId).map((c) => c.objectId));
@@ -499,16 +607,19 @@ function onPick(i) {
 // ---- build: pick an object for each chunk ---------------------------------------------
 
 /**
- * The 3–5 options shown for a stop: the stored suggestions (Claude's, or the
- * keyword matcher's) minus objects already used elsewhere, topped up from the
- * keyword ranking so there are always at least 3.
+ * The options shown for a stop: the stored suggestions (Claude's, or the keyword
+ * matcher's) minus objects already used elsewhere. Keyword suggestions are topped up to at
+ * least 3. Claude's are not, because an object that does not fit is worse than a shorter
+ * list; only a stop with nothing left gets some from the keyword ranking.
  */
 function optionsFor(i) {
   const chunk = palace.chunks[i];
   const used = usedIds(i);
   const stored = (chunk.suggestions || []).filter((s) => s && typeof s === 'object' && OBJECT_BY_ID[s.id]);
   const opts = stored.filter((s) => !used.has(s.id)).map((s) => ({ id: s.id, why: s.why, sentences: s.sentences }));
-  if (opts.length < 3) {
+  const claude = palace.suggestedBy?.source === 'claude';
+  const waiting = (chunk.suggestions || []).some((s) => beingDrawn.has(s));
+  if (opts.length < (claude ? (waiting ? 0 : 1) : 3)) {
     const taken = new Set([...used, ...opts.map((o) => o.id)]);
     for (const m of suggestObjects(chunk, taken)) {
       if (opts.length >= 4) break;
@@ -537,11 +648,33 @@ let labelEls = [];
 let hotCand = null;
 let hoverFromPanel = false;
 
-/** The objects offered at stop i, minus the one already standing there. `rank` is the suggestion's place in the list. */
+const paragraphsOf = (chunk, full) => chunk.parts.flatMap((p) => (full ? p.full : p.text).split(/\n+/).filter(Boolean));
+
+/**
+ * Put suggestions in the order of the text, so that going clockwise from the top follows
+ * the article. Objects with their own `sentences` (the study's) are in order already. The
+ * others are placed by the sentence their hook points at, looked up in the text they were
+ * suggested from: the short version, or the full text for palaces made before that.
+ */
+function inTextOrder(chunk, options) {
+  if (options.some((o) => o.sentences)) return options;
+  const paragraphs = paragraphsOf(chunk, palace.suggestedBy?.read !== 'short');
+  const text = paragraphs.join('\n');
+  return findAnchors(paragraphs, options.map((o) => o.why))
+    .map((anchor, k) => ({ o: { ...options[k], anchor }, at: anchor ? text.indexOf(anchor) : text.length }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.o);
+}
+
+/**
+ * The objects offered at stop i in the order of the text, minus the one already standing
+ * there. `rank` is the suggestion's place in Claude's list (best first); `anchor` is the
+ * sentence it stands for.
+ */
 function candidatesFor(i) {
   const chunk = palace.chunks[i];
-  return optionsFor(i)
-    .map((o, k) => ({ ...o, rank: k + 1, name: OBJECT_BY_ID[o.id].name, icon: OBJECT_BY_ID[o.id].icon, why: tidyHook(OBJECT_BY_ID[o.id], o.why) }))
+  return inTextOrder(chunk, optionsFor(i).map((o, k) => ({ ...o, rank: k + 1 })))
+    .map((o) => ({ ...o, name: OBJECT_BY_ID[o.id].name, icon: OBJECT_BY_ID[o.id].icon, why: tidyHook(OBJECT_BY_ID[o.id], o.why) }))
     .filter((o) => o.id !== chunk.objectId);
 }
 
@@ -586,7 +719,10 @@ function applyHot(k) {
   if (first && !hoverFromPanel) panel.scrollTo({ top: Math.max(0, first.offsetTop - panel.clientHeight / 3), behavior: 'smooth' });
 }
 
-room.onCandidateHover = (k) => applyHot(k);
+room.onCandidateHover = (k) => {
+  applyHot(k);
+  if (k === null && refreshLater) setTimeout(() => refreshStop(palace.chunks[view.index]), 400);
+};
 room.onCandidatePick = (k) => { if (cands[k]) chooseObject(cands[k].id, cands[k].rank, 'room'); };
 room.onCandidatesMove = (pts) => {
   for (const p of pts) {
@@ -605,8 +741,8 @@ function goBuild(i, { keepCamera = false } = {}) {
   view = { mode: 'build', index: i, expanded: prev.mode === 'build' && prev.index === i ? prev.expanded : false, showAll: false };
   room.mode = 'build';
   setHint('Point at a floating object to see what it stands for · click it to place it · drag to look around');
-  renderBuild();
   renderTopbar();
+  renderBuild();
   if (!keepCamera) room.focusSlot(i, undefined, true);
   studyLog('stop_view', { stop: i + 1 });
 }
@@ -622,15 +758,18 @@ function renderBuild() {
       <span class="text"><span class="name">${esc(o.name)}</span></span>
     </button>`;
   const offered = new Set(list.map((c) => c.id));
-  const others = OBJECTS.filter((o) => !used.has(o.id) && !offered.has(o.id) && o.id !== chunk.objectId);
+  const others = [...palace.objects || [], ...OBJECTS].map((o) => OBJECT_BY_ID[o.id]).filter((o) => !used.has(o.id) && !offered.has(o.id) && o.id !== chunk.objectId);
   const here = chunk.objectId ? OBJECT_BY_ID[chunk.objectId] : null;
   const byClaude = palace.suggestedBy?.source === 'claude';
+  const onTheWay = chunk.suggestions.filter((s) => beingDrawn.has(s)).map((s) => `“${s.draw.name}”`);
 
   // which sentence each candidate stands for (several can share one)
-  const shown = chunk.parts.flatMap((p) => (view.expanded ? p.full : p.text).split(/\n+/).filter(Boolean));
+  const shown = paragraphsOf(chunk, view.expanded);
   const bySentence = new Map();
-  findAnchors(shown, list.map((c) => (c.sentences ? null : c.why))).forEach((sentence, k) => {
+  const unseen = []; // their sentence is only in the full section
+  list.forEach(({ anchor: sentence }, k) => {
     if (!sentence) return;
+    if (!shown.some((p) => p.includes(sentence))) { unseen.push(k); return; }
     if (!bySentence.has(sentence)) bySentence.set(sentence, []);
     bySentence.get(sentence).push(k);
   });
@@ -639,15 +778,16 @@ function renderBuild() {
   openPanel(`
     <div class="panel-head"><span class="step">Stop ${i + 1} of ${palace.chunks.length}</span></div>
     <h2>${esc(chunk.heading)}</h2>
-    ${chunkHtml(chunk, view.expanded, marks)}
+    ${chunkHtml(chunk, view.expanded, marks, unseen)}
     <div class="picker">
       <div class="picker-title">Choose an object to hold this idea</div>
       ${here ? `<p class="placed"><span class="icon">${here.icon}</span> <b>${esc(here.name)}</b> stands at this stop. Pick another object to swap it.</p>` : ''}
-      <p class="picker-sub">${list.length} objects are floating around stop ${i + 1} in the room. Point at one to see which part of the text it stands for, then click it to set it down. Pick the one that best reminds <em>you</em> of this section. ${byClaude
-        ? 'Claude suggested them from the text; they are only ideas.'
+      <p class="picker-sub">${list.length === 1 ? 'One object is' : `${list.length || 'No'} objects are`} floating around stop ${i + 1} in the room. Point at one to see which part of the text it stands for, then click it to set it down. Pick the one that best reminds <em>you</em> of this section. They follow the text in order: the first one is at the top, then clockwise.${byClaude
+        ? ' Claude suggested them from the text; they are only ideas.'
         : palace.suggestedBy?.source === 'designed'
-          ? 'They follow the text in order: the first one is at the top, then clockwise.'
-          : 'They were matched to words in the text.'}</p>
+          ? ''
+          : ' They were matched to words in the text.'}</p>
+      ${onTheWay.length ? `<p class="drawing">Claude is drawing ${esc(onTheWay.join(' and '))} for this stop…</p>` : ''}
       <div class="chips">${list.map((c, k) => `<button class="chip" data-obj="${c.id}" data-rank="${c.rank}" data-k="${k}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>
       <button class="link" data-act="all">${view.showAll ? 'Hide other objects' : `Show all objects (${others.length} more)`}</button>
       ${view.showAll ? `<div class="choices grid">${others.map(choice).join('')}</div>` : ''}
@@ -743,7 +883,21 @@ function showRead(i) {
     </div>
     ${attribution()}`);
   room.focusSlot(i);
+  // The text belongs to this object: it goes when the reader walks away from it, and comes
+  // back when they click the object. Study sessions keep it open, as they always have.
+  if (!inStudy()) room.watchLeaving(i, leaveText);
   studyLog('reread', { stop: i + 1 });
+}
+
+const WALK_HINT = 'Drag to look around · W A S D / arrows to walk · scroll to step · click an object to read it';
+
+/** The reader walked away from the object whose text is open. The camera stays where they are. */
+function leaveText() {
+  if (view.mode !== 'read') return;
+  view = { mode: 'walk' };
+  fadePanel();
+  renderTopbar();
+  setHint(WALK_HINT);
 }
 
 function showWalk() {
@@ -753,7 +907,7 @@ function showWalk() {
   closePanel();
   renderTopbar();
   room.entrance();
-  setHint('Drag to look around · W A S D / arrows to walk · scroll to step · click an object to read it');
+  setHint(WALK_HINT);
   studyLog('free_walk');
 }
 
@@ -907,25 +1061,18 @@ function exportPalace() {
 
 $('#landing').hidden = true;
 room.mode = 'landing';
-await siteReady; // is this the deployed, study-only site?
-if (site.studyOnly) MODE = 'study';
+await siteReady;
 
 if (MODE === 'study') {
   bootStudy({
-    room,
-    previewPalace,
-    startPalace: (p) => loadPalace(p),
-    getPalace: () => palace,
-    lockPalace: () => { hideCandidates(); closePanel(); setHint(''); $('#topbar').hidden = true; room.mode = 'landing'; },
-    home: !site.studyOnly, // whether there is a start page to go back to
+    ...studyHooks,
+    home: !site.deployed, // participants on the deployed site get no way out to the start page
   }, params.get('study') || '');
 } else {
   showLanding();
   if (params.get('article')) {
     $('#q').value = params.get('article');
     startFromTitle(params.get('article'));
-  } else if (params.has('sample')) {
-    startSample();
   }
 }
 

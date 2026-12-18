@@ -1,5 +1,13 @@
 {
   "functions": {
+    "api/suggest.js": {
+      "maxDuration": 120,
+      "includeFiles": "data/drawn/**"
+    },
+    "api/draw.js": {
+      "maxDuration": 120,
+      "includeFiles": "data/drawn/**"
+    },
     "api/study.js": {
       "includeFiles": "data/**"
     }

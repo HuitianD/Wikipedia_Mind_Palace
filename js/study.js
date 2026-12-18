@@ -13,6 +13,10 @@
 //            the clock and stores the log. The research team reads it at ?study=admin.
 //   local  – without a database, or at ?study=local. A researcher sets the session up
 //            and the log stays in this browser, to be downloaded as JSON.
+//
+// The start page's Experiment mode (startTrial) runs the Mind Palace session for anyone who
+// wants to see how the study worked: same instructions, article and timer, but no sign-in,
+// and nothing is logged, saved or sent.
 import { OBJECT_BY_ID } from './catalog.js';
 
 const SESSION_KEY = 'wmp.study.session.v1';
@@ -43,7 +47,7 @@ const store = {
 
 const now = () => Date.now() + clockOffset;
 const elapsed = () => (study.session?.startedAt ? now() - study.session.startedAt : 0);
-const persist = () => (online ? queueSync() : store.set(SESSION_KEY, study.session));
+const persist = () => { if (study.session.trial) return; if (online) queueSync(); else store.set(SESSION_KEY, study.session); };
 
 // ---- talking to the server (online sessions) -------------------------------------
 
@@ -108,7 +112,7 @@ window.addEventListener('pagehide', () => {
 export function log(type, data = {}) {
   if (study.practice) return practiceEvent(type);
   const s = study.session;
-  if (!s?.startedAt || s.endedAt) return;
+  if (!s?.startedAt || s.endedAt || s.trial) return;
   s.events.push({ t: elapsed(), type, ...data });
   persist();
 }
@@ -128,7 +132,7 @@ export function notice(type) {
 /** The way out in the middle of the reading. The clock keeps running, so ask first. */
 export function leaveStudy() {
   const s = study.session;
-  if (s?.startedAt && !s.endedAt) {
+  if (s?.startedAt && !s.endedAt && !s.trial) {
     const left = Math.max(0, s.readingMinutes * 60000 - elapsed());
     if (!window.confirm(`Leave the study page? Your reading time keeps running while you are away (${fmt(left)} left). You can come back with the same link.`)) return;
   }
@@ -206,6 +210,64 @@ export async function bootStudy(h, mode = '') {
   showSetup();
 }
 
+// ---- the Experiment mode of the start page -------------------------------------------
+
+/** The Mind Palace session without a participant. Throws if its files cannot be loaded. */
+export async function startTrial(h) {
+  const load = async (file) => {
+    const res = await fetch(file, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`Could not load ${file}`);
+    return res.json();
+  };
+  const cfg = await load('data/study.json');
+  const article = cfg.articles[0];
+  const p = await load(article.palace);
+  hooks = h;
+  config = cfg;
+  study.home = true;
+  palaceData = p;
+  palaceData.chunks.forEach((c) => { c.objectId = null; });
+  study.session = {
+    trial: true,
+    condition: 'palace',
+    article: { id: article.id, title: p.title, url: p.url, file: article.palace },
+    readingMinutes: config.readingMinutes,
+    stops: p.chunks.length,
+    startedAt: null,
+    endedAt: null,
+    events: [],
+    highlights: [],
+    palace: null,
+    source: palaceData,
+  };
+  showWalkthrough(0);
+}
+
+/** After the trial: what the participants did next, which is not on this site. */
+function showTrialEnd(reason) {
+  showOverlay(`
+    <div class="eyebrow">${reason === 'timeout' ? 'Time is up' : 'Reading finished'}</div>
+    <h2>This is where the room closed</h2>
+    <p class="lead">Our participants could not go back to the text. They then did two things in a separate survey:</p>
+    <ol class="trial-steps">
+      <li><b>Right away:</b> a memory quiz about the article.</li>
+      <li><b>About two days later:</b> a second quiz, without reading the article again.</li>
+    </ol>
+    <p class="lead">A second group read the same article on the normal Wikipedia page, also for 15 minutes, and took the same quizzes. We compared how much each group remembered.</p>
+    <div class="actions">
+      <button type="button" id="trial-home">Back to the start page</button>
+      <button type="button" class="primary" id="trial-room">Look around the room, no timer</button>
+    </div>`, 'end-overlay');
+  $('#trial-home').onclick = goToStart;
+  $('#trial-room').onclick = () => {
+    const p = study.session.palace || palaceData;
+    study.session = null; // from here on it is an ordinary palace
+    entered = false;
+    hideOverlay();
+    hooks.startPalace(p);
+  };
+}
+
 function showProblem(message) {
   showOverlay(`
     <div class="eyebrow">Study session</div>
@@ -272,7 +334,7 @@ function showSetup() {
   const articles = config.articles.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('');
   showOverlay(`
     ${study.home ? `<nav class="modes" aria-label="Mode">
-      <a href="${esc(location.pathname)}" title="Try the ready-made palaces">Demo</a>
+      <a href="${esc(location.pathname)}" title="Try the reading session yourself">Experiment</a>
       <a class="on" href="${esc(location.pathname)}?study" aria-current="page">Study session</a>
     </nav>` : ''}
     <div class="eyebrow">Researcher setup</div>
@@ -484,13 +546,16 @@ function showPalaceIntro(k) {
   showOverlay(`
     <div class="eyebrow">How it works · ${k + 1} of ${cards.length + 1}</div>
     <h2>${card.title}</h2>
+    ${study.session.trial && k === 0 ? `<p class="trial-note">These are the instructions our participants saw. They then had <b>${minutes(study.session.readingMinutes)}</b> to read the article.</p>` : ''}
     ${card.body}
     <div class="actions">
       ${k > 0 ? '<button type="button" id="wt-back">Back</button>' : ''}
+      ${study.session.trial && k > 0 ? '<button type="button" id="wt-skip">Skip the practice</button>' : ''}
       <button type="button" class="primary" id="wt-next">${card.next}</button>
     </div>
     ${backToStart()}`, 'walkthrough-overlay palace intro');
   $('#wt-back')?.addEventListener('click', () => showPalaceIntro(k - 1));
+  $('#wt-skip')?.addEventListener('click', showReady);
   $('#wt-next').addEventListener('click', (e) => {
     if (k < cards.length - 1) return showPalaceIntro(k + 1);
     e.target.disabled = true;
@@ -581,9 +646,10 @@ function showReady() {
     </ul>
     <p class="error" id="wt-error" hidden></p>
     <div class="actions">
-      <button type="button" id="wt-again">Practise again</button>
+      <button type="button" id="wt-again">${practiceFile ? 'Practise again' : 'Practise first'}</button>
       <button type="button" class="primary" id="wt-next">Start reading</button>
-    </div>`, 'walkthrough-overlay palace intro');
+    </div>
+    ${s.trial ? backToStart() : ''}`, 'walkthrough-overlay palace intro');
   $('#wt-again').addEventListener('click', (e) => { e.target.disabled = true; startPractice(); });
   $('#wt-next').addEventListener('click', beginReading);
 }
@@ -690,6 +756,10 @@ function endSession(reason) {
   s.endedAt = new Date().toISOString();
   s.endReason = reason;
   if (s.condition === 'palace' && entered) s.palace = hooks.getPalace();
+  if (s.trial) {
+    hooks.lockPalace();
+    return showTrialEnd(reason);
+  }
   s.summary = summarize(s);
   const record = { ...s };
   delete record.source; // the palace file is identical for everyone; keep logs small
@@ -933,11 +1003,11 @@ async function submitQuiz(record, round, answers, reason) {
 }
 
 const httpsLink = (url, label) => (/^https:\/\//.test(url || '') ? `<a class="button primary" href="${esc(url)}">${label}</a>` : '');
-/** The buttons on a closed screen: the research team's form if there is one, and the way to the Demo. */
-const endActions = (formLink) => `<div class="actions end-actions">${formLink}${study.home ? `<button type="button" class="${formLink ? '' : 'primary'}" data-go="demo">Explore the demo palaces →</button>` : ''}</div>`;
-/** Leave the study page for the start page, where the ready-made palaces are. */
+/** The buttons on a closed screen: the research team's form if there is one, and the way to the start page. */
+const endActions = (formLink) => `<div class="actions end-actions">${formLink}${study.home ? `<button type="button" class="${formLink ? '' : 'primary'}" data-go="start">Go to the start page →</button>` : ''}</div>`;
+/** Leave for the start page. */
 const goToStart = () => { location.href = location.pathname; };
-const wireEndActions = () => overlay().querySelector('[data-go=demo]')?.addEventListener('click', goToStart);
+const wireEndActions = () => overlay().querySelector('[data-go=start]')?.addEventListener('click', goToStart);
 const longDate = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /**
@@ -962,7 +1032,7 @@ function showEnd(record, { saved = false, returning = false } = {}) {
       <p class="lead come-back"><b>Next: go back to the survey.</b> The survey is still open in the browser tab you came from. Switch back to that tab and continue with the questions there.</p>
       ${survey || study.home ? `<div class="actions end-actions">
         ${survey ? '<button type="button" class="primary" data-go="survey">Open the survey →</button>' : ''}
-        ${study.home ? '<button type="button" data-go="demo">Explore the demo palaces</button>' : ''}
+        ${study.home ? '<button type="button" data-go="start">Go to the start page</button>' : ''}
       </div>` : ''}
       ${savedLine}`, 'end-overlay');
     wireEndActions();

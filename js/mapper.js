@@ -1,11 +1,9 @@
-// Theme + object mapping (proposal step 3).
-// The proposal routes chunks through a proxy to an LLM that picks a room theme and
-// 3–5 candidate objects per chunk. This demo uses a transparent keyword matcher as
+// Object mapping (proposal step 3).
+// The proposal routes chunks through a proxy to an LLM that picks 3–5 candidate
+// objects per chunk. This demo uses a transparent keyword matcher as
 // a stand-in with the same interface, and shows *why* each object was suggested.
-import { OBJECTS, THEMES } from './catalog.js';
+import { OBJECTS } from './catalog.js';
 import { chunkPlainText } from './wiki.js';
-
-export { THEMES };
 
 const tokenize = (text) => text.toLowerCase().match(/[a-z]+/g) || [];
 
@@ -21,17 +19,6 @@ function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
   return (h >>> 0) / 4294967295;
-}
-
-export function pickTheme(chunks) {
-  const words = tokenize(chunks.map(chunkPlainText).join(' '));
-  let best = 'library';
-  let bestScore = 0;
-  for (const [id, t] of Object.entries(THEMES)) {
-    const score = t.keywords.reduce((s, k) => s + Math.min(countHits(words, k), 40), 0);
-    if (score > bestScore) { best = id; bestScore = score; }
-  }
-  return best;
 }
 
 /** Rank every object in the kit for a chunk. Heading matches count more than body matches. */

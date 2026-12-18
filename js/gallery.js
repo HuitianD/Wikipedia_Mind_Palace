@@ -4,10 +4,16 @@ import * as THREE from 'three';
 import { Room } from './room.js';
 import { OBJECTS as KIT, buildObject } from './objects.js';
 import { STUDY_OBJECTS } from './catalog.js';
+import { addDrawing } from './drawn.js';
 
 // gallery.html?set=study shows the objects made for the study article instead of the kit
-const studySet = new URLSearchParams(location.search).get('set') === 'study';
-const OBJECTS = studySet ? STUDY_OBJECTS : KIT;
+// gallery.html?set=drawn shows the objects Claude has drawn so far (sign in to Explore first)
+const set = new URLSearchParams(location.search).get('set');
+const studySet = set === 'study';
+const drawn = set === 'drawn'
+  ? await fetch('api/draw').then((r) => (r.ok ? r.json() : { objects: [] })).then((j) => j.objects.map(addDrawing).filter(Boolean), () => [])
+  : [];
+const OBJECTS = studySet ? STUDY_OBJECTS : set === 'drawn' ? drawn : KIT;
 
 const room = new Room(document.querySelector('#scene'));
 room.setTheme({ id: 'studio', accent: '#888888', bg: '#bfb9ad' });
@@ -32,7 +38,7 @@ function label(text) {
   return s;
 }
 
-const cols = studySet ? 5 : 13;
+const cols = studySet || set === 'drawn' ? 5 : 13;
 const gap = studySet ? 2.1 : 1.18;
 OBJECTS.forEach((o, i) => {
   const obj = buildObject(o.id);

@@ -21,6 +21,11 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeBack = (t) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+// when a visitor has walked away from the object they were reading about (see watchLeaving)
+const LEAVE_DISTANCE = 2.8;  // metres; neighbouring stops are about 6 apart
+const AT_STOP = 2.5;         // metres from an object that count as standing at it
+const LEAVE_DELAY = 0.7;     // seconds
+
 const angleLerp = (a, b, t) => {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
   if (d < -Math.PI) d += Math.PI * 2;
@@ -74,9 +79,11 @@ export class Room {
     this.scene.add(this.pathGroup);
     this.mode = 'landing';
     this.tween = null;
+    this.leaving = null;   // { i, spot, onLeave, away } while a stop's text is open
+    this.insetEase = null; // the panel's space being given back to the view
     this.keys = new Set();
     this.glide = 0;        // metres still to move from scrolling (eased in frame())
-    this.panelInset = { right: 0, bottom: 0 };
+    this.panelInset = { right: 0, bottom: 0, top: 0 };
     this.onPick = () => {};
     this.hovered = null;
     this.spawning = [];
@@ -107,6 +114,8 @@ export class Room {
     }
     this.theme = theme;
     this.env = (SETTINGS[theme.id] || SETTINGS.library)();
+    // The old camera may be outside the new walls, or inside the telescope.
+    this.env.clamp(this.camera.position);
     this.scene.add(this.env.group);
     this.scene.background = new THREE.Color(theme.bg);
     if (kept.length) {
@@ -121,6 +130,7 @@ export class Room {
     this.clearCandidates();
     for (const s of this.slots) {
       this.scene.remove(s.group);
+      disposeSetting(s.group);
     }
     this.slots = [];
     const all = this.env.stops;
@@ -163,11 +173,12 @@ export class Room {
   }
 
   drawPath() {
+    disposeSetting(this.pathGroup);
     this.pathGroup.clear();
     if (!this.slots.length) return;
     const pts = [this.env.entrance, ...this.slots.map((s) => s.pos)];
     const mat = new THREE.MeshBasicMaterial({ color: this.theme?.accent || '#b5651d', transparent: true, opacity: 0.85 });
-    const geo = new THREE.CircleGeometry(0.09, 12);
+    const dots = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
       const b = pts[i + 1];
@@ -175,12 +186,15 @@ export class Room {
       for (let k = 1; k < steps; k++) {
         const p = a.clone().lerp(b, k / steps);
         if (flat(p, b) < 1.15 || (i > 0 && flat(p, a) < 1.15)) continue;
-        const dot = new THREE.Mesh(geo, mat);
-        dot.rotation.x = -Math.PI / 2;
-        dot.position.set(p.x, 0.012, p.z);
-        this.pathGroup.add(dot);
+        dots.push(p.setY(0.012));
       }
     }
+    // All floor dots share one draw call, even on the longer routes.
+    const geo = new THREE.CircleGeometry(0.09, 12).rotateX(-Math.PI / 2);
+    const trail = new THREE.InstancedMesh(geo, mat, dots.length);
+    const matrix = new THREE.Matrix4();
+    dots.forEach((p, i) => trail.setMatrixAt(i, matrix.setPosition(p)));
+    this.pathGroup.add(trail);
   }
 
   setPathVisible(v) {
@@ -420,34 +434,68 @@ export class Room {
 
   // ---- Camera ---------------------------------------------------------------
 
-  setInset(right, bottom) {
-    this.panelInset = { right, bottom };
+  setInset(right, bottom, top = 0) {
+    this.insetEase = null;
+    this.panelInset = { right, bottom, top };
     this.resize();
   }
 
+  /** The panel is fading out: slide the view back to the middle instead of jumping there. */
+  easeInset(seconds) {
+    this.framing = null;
+    this.insetEase = { t: 0, seconds, from: { ...this.panelInset }, zoom: this.camera.zoom };
+  }
+
   resize() {
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.project();
+  }
+
+  project() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.renderer.setSize(w, h, false);
-    const { right, bottom } = this.panelInset;
+    const { right, bottom, top } = this.panelInset;
     // Shift the projection centre so the focused object sits in the visible area
     // instead of behind the reading panel: render the canvas as a window onto a
     // larger virtual screen. Aspect and FOV describe that virtual screen.
     const fullW = w + right;
-    const fullH = h + bottom;
+    const fullH = h + bottom - top;
     this.camera.aspect = fullW / fullH;
     this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) * (fullH / h)));
-    if (right || bottom) this.camera.setViewOffset(fullW, fullH, right, bottom, w, h);
+    if (right || bottom) this.camera.setViewOffset(fullW, fullH, right, bottom - top, w, h);
     else this.camera.clearViewOffset();
+    // The reading panel can open after overview() has started its flight.
+    if (this.tween) this.tween.to.zoom = this.fitZoom();
+    else this.camera.zoom = this.fitZoom();
     this.camera.updateProjectionMatrix();
   }
 
-  flyTo(pos, look, duration = 1.4) {
+  fitZoom() {
+    const { right, bottom, top } = this.panelInset;
+    const w = window.innerWidth - right;
+    const h = window.innerHeight;
+    if (this.framing?.overview) {
+      // Overview poses are composed for a 16:10 window.
+      return this.framing.overview * Math.min(1, w / (1.6 * h));
+    }
+    if (this.framing?.dist && (bottom || right)) {
+      // Fit the choice ring and labels even when we cannot step back any further.
+      const available = Math.max(100, h - top - bottom - 46);
+      const span = 2 * this.framing.dist * Math.tan(THREE.MathUtils.degToRad(31)) / h;
+      return Math.min(1, span * w / 3.6, span * available / 3.35);
+    }
+    return 1;
+  }
+
+  flyTo(pos, look, duration = 1.4, framing = null) {
+    this.leaving = null;
+    this.framing = framing;
+    const zoom = this.fitZoom();
     const d = look.clone().sub(pos).normalize();
     this.tween = {
       t: 0, duration,
-      from: { pos: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch },
-      to: { pos: pos.clone(), yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y) },
+      from: { pos: this.camera.position.clone(), zoom: this.camera.zoom, yaw: this.yaw, pitch: this.pitch },
+      to: { pos: pos.clone(), zoom, yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(d.y) },
     };
   }
 
@@ -465,11 +513,38 @@ export class Room {
     if (wide) dist = Math.max(dist, (3.5 * window.innerHeight) / (2 * visW * Math.tan(THREE.MathUtils.degToRad(31))));
     dist = Math.min(dist, s.maxDist ?? 6.0);
     const pos = s.pos.clone().add(s.view.clone().multiplyScalar(dist)).setY(s.pos.y + EYE + 0.15);
-    this.flyTo(pos, s.pos.clone().setY(s.pos.y + (wide ? 1.35 : 1.05)), duration);
+    this.flyTo(pos, s.pos.clone().setY(s.pos.y + (wide ? 1.35 : 1.05)), duration, { dist, backdrop: wide ? s.pos : null });
+  }
+
+  /**
+   * Call back once when the visitor has walked away from stop i. Call right after
+   * focusSlot(i). Looking around does not count, only where they stand: they are still at
+   * the stop anywhere near the line from where they read it to the object itself, unless
+   * they are standing at another object.
+   */
+  watchLeaving(i, onLeave) {
+    if (this.slots[i]) this.leaving = { i, spot: null, onLeave, away: 0 };
+  }
+
+  checkLeaving(dt) {
+    const w = this.leaving;
+    if (!w || this.tween) return;
+    const p = this.camera.position;
+    const a = this.slots[w.i].pos;
+    w.spot ??= p.clone(); // where the flight ended, also when dragging or scrolling cut it short
+    const [dx, dz] = [w.spot.x - a.x, w.spot.z - a.z];
+    const k = THREE.MathUtils.clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    const off = Math.hypot(p.x - a.x - dx * k, p.z - a.z - dz * k);
+    const here = flat(p, a);
+    const atAnother = this.slots.some((s, j) => j !== w.i && flat(p, s.pos) < Math.min(here, AT_STOP)) && flat(p, w.spot) > 0.5;
+    w.away = off > LEAVE_DISTANCE || atAnother ? w.away + dt : 0;
+    if (w.away < LEAVE_DELAY) return;
+    this.leaving = null;
+    w.onLeave();
   }
 
   overview(duration) {
-    this.flyTo(this.env.overview.pos, this.env.overview.look, duration);
+    this.flyTo(this.env.overview.pos, this.env.overview.look, duration, { overview: this.env.overview.zoom });
   }
 
   entrance(duration) {
@@ -631,6 +706,10 @@ export class Room {
       const k = ease(tw.t);
       if (this.env.path) this.env.path(tw.from.pos, tw.to.pos, k, this.camera.position);
       else this.camera.position.lerpVectors(tw.from.pos, tw.to.pos, k);
+      if (this.camera.zoom !== tw.to.zoom) {
+        this.camera.zoom = THREE.MathUtils.lerp(tw.from.zoom, tw.to.zoom, k);
+        this.camera.updateProjectionMatrix();
+      }
       this.yaw = angleLerp(tw.from.yaw, tw.to.yaw, k);
       this.pitch = THREE.MathUtils.lerp(tw.from.pitch, tw.to.pitch, k);
       if (tw.t >= 1) this.tween = null;
@@ -643,6 +722,20 @@ export class Room {
       const s = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0);
       this.yaw += turn * dt * 1.6;
       if (f || s) this.walk(f * dt * 3.2, s * dt * 3.2);
+    }
+    this.checkLeaving(Math.min(realDt, 0.25));
+    if (this.insetEase) {
+      const e = this.insetEase;
+      e.t = Math.min(1, e.t + Math.min(realDt, 0.25) / e.seconds);
+      const k = ease(e.t);
+      const part = (v) => v * (1 - k);
+      this.panelInset = { right: part(e.from.right), bottom: part(e.from.bottom), top: part(e.from.top) };
+      this.project();
+      if (!this.tween) {
+        this.camera.zoom = THREE.MathUtils.lerp(e.zoom, 1, k);
+        this.camera.updateProjectionMatrix();
+      }
+      if (e.t >= 1) this.insetEase = null;
     }
     this.camera.rotation.set(this.pitch, this.yaw, 0);
 
@@ -676,7 +769,7 @@ export class Room {
       disposeObject(p.mesh);
       return false;
     });
-    this.env?.update?.(t, dt);
+    this.env?.update?.(t, dt, this.framing?.backdrop);
 
     this.renderer.render(this.scene, this.camera);
   }

@@ -3,8 +3,8 @@
 CS 1377 final project by Jasmine Liu, Steven Ding and Mateo Campoverde-Fordon.
 
 The app turns a Wikipedia article into a 3D room. Each chunk of the article becomes a stop along a path,
-and the reader picks the object that will hold it. Claude suggests the room's theme and 3–5 objects per
-stop, and the reader still makes the final choice.
+and the reader picks the object that will hold it. Claude suggests up to 5 objects per stop, and
+the reader still makes the final choice. The room is the same library for every article: only the objects change.
 
 ## Run it
 
@@ -14,75 +14,124 @@ npm run dev            # http://localhost:8000
 ```
 
 To turn on Claude suggestions, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Without a key
-everything still works: the app shows a notice and falls back to the offline keyword matcher. Claude is
-only used when the app runs on your own computer; the deployed site never calls it (see "Where Claude
-runs"). three.js loads from jsDelivr, so the browser needs internet access.
+everything still works: the app shows a notice and falls back to the offline keyword matcher. three.js
+loads from jsDelivr, so the browser needs internet access.
 
-On the deployed site only the Study session exists (see "Study session mode"). When you run the app
-yourself it has three modes, switched at the top of the start page:
+The start page has two modes, the same on the deployed site and on your own computer:
 
-- **Demo** (`/`): the nine ready-made palaces (see below). No sign-in, no Claude, no cost.
-- **Explore** (`/?explore`): the full app. Any Wikipedia article, with Claude suggesting the setting and
-  objects. Only on your own computer (`npm run dev`); the deployed site has no Explore tab.
-- **Study session** (`/?study`): the timed version for the user study. Sign-in with name, email and age,
-  a fixed article, a countdown and the memory quiz. With a MongoDB database,
-  participants can do this on their own computers and the data is collected in one place.
+- **Experiment** (`/`): shows how the user study worked. The same instructions, practice round, article
+  (Chasse-galerie) and 15-minute timer that Mind Palace participants had, then a short page on what they did
+  next. No sign-in, no Claude, no cost, and nothing is recorded.
+- **Explore** (`/?explore`): any Wikipedia article, with Claude suggesting the objects. It asks
+  for a user ID and password first, because Claude costs money (see "Sign-in for Explore").
+
+The **Study session** (`/?study`), the version that real participants used, with sign-in and logging, still works for anyone with the
+link, but the start page does not mention it.
 
 | URL | What it opens |
 |---|---|
-| `/` | Demo mode: the ready-made palaces |
-| `/?explore` | Explore mode (local only): search any article |
-| `/?article=Roman%20Empire` | open that article: the ready-made palace if there is one, otherwise built live (local only) |
-| `/?sample` | the ready-made Honey bee palace |
+| `/` | Experiment mode: the study's reading session, for anyone to try |
+| `/?explore` | Explore mode: sign in, then search any article |
+| `/?article=Roman%20Empire` | open that article: the ready-made palace if there is one (no timer), otherwise built live after signing in |
 | `/?study` | **Study session mode** (see below): what participants open |
 | `/?study=admin` | the research team's page: everyone who signed in, downloads |
 | `/?study=local` | a study session kept in this browser only (no database) |
-| `/gallery.html` | all 113 objects in the kit, for checking models (`?set=study` for the study objects) |
+| `/gallery.html` | all 113 objects in the kit, for checking models (`?set=study` for the study objects, `?set=drawn` for the ones Claude has drawn; sign in to Explore first) |
 
-## How a palace is made
+## How the palace works
 
-1. **Article:** the text is fetched from the Wikipedia API (`js/wiki.js`). `extension/` is a Chrome
+In short: the article is split into chunks, Claude shortlists 3 to 5 objects for each chunk, the reader picks
+one, and the picked objects stand in order around the room. The objects come from a kit of 113. Where the kit
+has nothing that fits, Claude draws a new object in the background, and it is kept for later articles.
+
+| Part | Where it comes from | Changes with the article? |
+|---|---|---|
+| Text | Wikipedia, through its public API | yes |
+| Chunks | fixed rules in our code (`js/wiki.js`), no AI | yes |
+| 3D objects: the kit | 113 models, written in code for this project | no |
+| 3D objects: new ones | drawn by the Claude API when the kit has nothing that fits | yes |
+| Which objects a stop offers | the Claude API | yes |
+| Which object stands at the stop | the reader | yes |
+| Room | one library, the same for every article | no |
+
+### Where the objects come from
+
+No model is downloaded or comes from an open-source model library. Every object is put together from simple
+shapes (boxes, cylinders, spheres, cones). The open-source part is [three.js](https://threejs.org), the
+library that draws them in the browser.
+
+There are three sets:
+
+- **The kit (113 objects), used in Explore.** General things that can stand for many ideas, such as a crown,
+  a heart or a telescope. Every object has an entry in `js/catalog.js` with its name, a short description of
+  what it can stand for (the crown: "kings, queens, empires, government, power, royalty") and keywords. See
+  them all at `/gallery.html`. To add one, add an entry there and a model in `js/objects.js`.
+- **Drawn objects, used in Explore.** Claude draws these when nothing in the kit fits, for example an octopus.
+  A drawing is a list of shapes with sizes, places and colours, never code; `js/drawn.js` checks it and
+  `js/objects.js` builds it. Each one is saved, so the next article that needs an octopus gets it at once.
+- **The study objects (35), used only for Chasse-galerie**, in Experiment and the study. They were designed
+  one by one for that text, 5 for each of its 7 stops, so the app does not ask Claude there (see "Study
+  objects" below).
+
+### What Claude does
+
+Claude, called through the Anthropic API, has two jobs in the app.
+
+**1. Matching meaning to objects** (`lib/palace-ai.js`). For each chunk, Claude
+
+1. finds the most memorable concrete details in the text;
+2. names the ideal object for each one, as if there were no kit ("Octopus");
+3. looks for it among the descriptions of the kit and of the objects drawn before;
+4. asks for a drawing if nothing really fits: at most 2 per chunk and 8 per article;
+5. leaves the detail out if that does not work either. A stop may offer 3 objects instead of 5, because an
+   object that does not fit is worse than none.
+
+It also writes a short "hook" that ties each object to its detail. For example, in the article on jazz:
+
+> **Piano:** "Classical players follow the score; jazz players never play a tune twice alike."
+
+**2. Drawing the missing objects** (`api/draw.js`, `lib/draw-ai.js`). This happens in the background, the
+first stops first, so the reader can start at once. One drawing takes about 10 to 15 seconds. Until it is
+ready, or if it fails, an object from the kit stands in where Claude found a fair one. Nothing is drawn for a
+stop where the reader has already chosen.
+
+Claude does **not**:
+
+- split the article into chunks;
+- choose the room;
+- make the final choice, which is the reader's.
+
+Without an API key, or if Claude cannot be reached, a simple keyword matcher (`js/mapper.js`) picks the
+objects instead.
+
+### Step by step
+
+1. **Get the article.** The text is fetched from the Wikipedia API (`js/wiki.js`). `extension/` is a Chrome
    content script that adds an “Open in Mind Palace” button on Wikipedia pages.
-2. **Chunks:** non-content sections (References, See also…) are dropped and the text is split into at most
-   8 stops. Normal mode trims long sections, with the full text one click away. *Complete* mode, used in
-   the study, never trims: long sections are split by paragraph, so every sentence is kept.
-3. **Claude:** `api/suggest.js` sends the chunks to Claude (`lib/palace-ai.js`, model `claude-opus-5-5`)
-   with the object catalog. Claude returns one theme and 5 objects per chunk, each with a one-line
-   “hook” tied to a detail in the text. Structured output limits Claude to object ids that exist. The
-   API key stays on the server.
-4. **Reader picks, in 3D:** the suggested objects float on a ring around the stop, slowly circling
-   (`js/room.js`). Pointing at one opens its hook, shows a faint full-size preview on the stop and lights
-   up the sentence it stands for in the text (`js/anchors.js` matches hook to sentence). Clicking it sends
-   it down to the stop, where it grows to its real size. The panel lists the same objects by name (for
-   keyboards and phones) and can open the full kit. Each object is used only once per room.
-5. **Palace:** one of three buildings (`js/settings.js`), each with its own architecture, landmark and
-   route. `js/room.js` adds the numbered stops, the dotted path and the camera. The reader can take a guided
-   tour, walk freely, or (outside the study) do a self-recall test.
+2. **Split it into chunks.** The text is cut at Wikipedia's own section headings. Sections that are not
+   content (References, See also…) are dropped, short ones are merged with their neighbour, and there are at
+   most 8 chunks, one per stop. Long sections are shortened to their first sentences, with the full text one
+   click away. (The study article is never shortened: its long sections are split between paragraphs.)
+3. **Claude shortlists objects.** The server (`api/suggest.js`, `lib/palace-ai.js`, model `claude-opus-5-5`)
+   sends the chunks as the reader sees them, so every object stands for something on the page. They go out
+   three at a time in parallel requests, which takes about 20 seconds for a whole article. The API key stays
+   on the server. Missing objects are then drawn in the background.
+4. **The reader builds.** At each stop the objects float in the order of the text, clockwise from the top.
+   Pointing at one shows its hook and lights up the sentence it stands for (`js/anchors.js` matches the two
+   by shared words). Clicking it sets it down. The reader can also pick any other object from the kit, and
+   each object is used only once per room.
+5. **The reader revisits.** The stops run clockwise from the left of the entrance, in the order of the
+   article, joined by a dotted path (`js/room.js`). The reader can take a guided tour, walk freely, or
+   (outside the study) do a self-recall test. Clicking an object opens its text, which fades out when the
+   reader walks away from it; only another click opens a text again. (In the study it stays open.)
 
-| Setting | For | Landmark | Route through the stops |
-|---|---|---|---|
-| **Observatory** | cosmology, physics, maths, science and technology | the great telescope aimed through the dome slit at the moon | a ring around the telescope |
-| **Grand Library** | literature, legends, biography, philosophy, religion | the tall arched window | a U past the book alcoves |
-| **Museum Gallery** | history, art, culture, geography, nature, society | the statue under the pediment | a weave from wall to wall |
+The room never changes on purpose: in a neutral place, the objects are the only thing in the room that
+depends on the article.
 
-Claude picks the setting from the article. The reader can change it from the top bar, and placed objects
-move with it. To add a setting, write one builder function in `js/settings.js` and one entry in `THEMES`
-in `js/catalog.js`.
+### Study objects
 
-Study setting: the study runs in the Grand Library, on purpose. A room that shows the article's own
-scenery would be a second thing that differs from ordinary reading, next to the objects, so the place is
-kept neutral. A setting built from the story does exist: the Timber Camp (`camp` in `js/settings.js`, listed
-under `STUDY_THEMES` in `js/catalog.js`), a camp by the frozen Gatineau River on New Year's Eve with the
-stops on both banks. It is not used in the study and is not offered for other articles; a palace file with
-`"theme": "camp"` opens it, which is how to show it in a demo.
-
-Object kit: `js/catalog.js` holds names, descriptions (what Claude reads) and keywords (for the fallback).
-`js/objects.js` builds the 3D models from primitives, so no asset files are needed. To add an object, add
-one line to each file.
-
-Study objects: the study article does not use the kit. Each of its 7 stops offers 5 objects that were
-designed for that part of the text. Their models are in `js/study-objects.js` and their names in
-`STUDY_OBJECTS` in `js/catalog.js`. Three rules keep them fair to the comparison with ordinary reading:
+The 35 models are in `js/study-objects.js`, their names in `STUDY_OBJECTS` in `js/catalog.js`. Three rules
+keep them fair to the comparison with ordinary reading:
 
 - **Objects only.** Nothing is written on them: no words, numbers or dates. Their names say what the object
   is ("Clapperboard"), not what the text says, and there is no hook sentence. An object can remind the reader
@@ -90,28 +139,40 @@ designed for that part of the text. Their models are in `js/study-objects.js` an
 - **They follow the text in order.** In `data/palaces/chasse-galerie.json` every object has
   `sentences: [first, last]`, a run of sentences counted from 1. The five runs of a stop cover all of its
   text with no gaps, so no sentence is singled out as more important than another.
-- **Fixed places.** Around a stop the objects do not turn or travel: the first one is at the top, the others
-  follow clockwise. (This holds for every palace, not only the study.)
+- **Fixed places.** Around a stop the objects do not turn or travel. (This holds for every palace.)
 
-They are not part of the kit: Demo, Explore, Claude and the "all objects" list never offer them. See them at
+They are not part of the kit: Claude and the "all objects" list never offer them. See them at
 `/gallery.html?set=study` (add `&focus=<id>` for one by itself). The practice round follows the same rules
 with kit objects.
 
+### Where drawings are saved
+
+- **On your computer:** one file per object in `data/drawn/`. Look through them now and then at
+  `/gallery.html?set=drawn`, delete any that came out badly (it is drawn again when needed) and commit the
+  rest: the deployed site then starts with them.
+- **On the deployed site:** in the MongoDB collection `drawn_objects`, next to the study's collections but
+  separate from them. Without `MONGODB_URI` the site still draws, but forgets the drawings.
+
+A palace file (*Export*) carries the drawings it uses, so it opens anywhere. A new article costs very roughly
+$0.40 in API credit, mostly for the drawings, and less as more objects can be reused.
+
 ## Ready-made articles
 
-The articles in `data/palaces/` were built ahead of time: their chunks, setting and object suggestions
-are fixed, so they open at once and Claude is not called. They are listed in `data/palaces/index.json`
-and shown as buttons on the landing page. Typing one of their titles, following a link to one, or
-arriving from the extension opens the ready-made palace too. Any other article is built live with Claude.
+The palaces in `data/palaces/` were built ahead of time: their chunks and object suggestions are
+fixed, so they open at once and Claude is not called.
 
-Currently: Black hole, Great Wall of China, Honey bee, Jazz, Leonardo da Vinci, Photosynthesis, Roman
-Empire, Solar System, Volcano.
+The site offers **Chasse-galerie** only, the article of the user study, with its hand-made objects. It is the
+one palace listed in `data/palaces/index.json`, and the one Experiment opens (set in `data/study.json`).
 
-The study's article (Chasse-galerie) has a pre-built palace too, but it is left out of this list on
-purpose, so participants cannot read it in the Demo before or between their sessions. The build script
-skips every article named in `data/study.json` when it writes the index; the study loads its file directly.
+Nine more are kept in the project but not shown: Black hole, Great Wall of China, Honey bee, Jazz, Leonardo
+da Vinci, Photosynthesis, Roman Empire, Solar System, Volcano. `.vercelignore` keeps their files off the
+site. To look at one, sign in to Explore and use *Open a palace file*. (For these Claude read the
+full sections, so an object's sentence may be missing from the short version; then *Read the full section*
+lights up instead.) To put one on the site (at `/?article=…`), add its file
+name to `READY` in `scripts/build-palace.mjs`, run `npm run build-palace -- --index`, and add a
+`!data/palaces/<file>` line to `.vercelignore`.
 
-To add one (uses `ANTHROPIC_API_KEY`, one Claude call, and updates the index):
+To build another (uses `ANTHROPIC_API_KEY`, one Claude call):
 
 ```bash
 npm run build-palace -- "Octopus" --explore
@@ -120,7 +181,7 @@ npm run build-palace -- "Octopus" --explore
 `--explore` chunks the article the way the live app does (long sections trimmed, full text one click
 away). Without it the text is kept complete, which is what the study article uses. An existing file is
 not replaced unless you pass `--force`; never do that to the study article once the study has started.
-To remove an article, delete its file and run `npm run build-palace -- --index`.
+
 
 ## Study session mode (`/?study`)
 
@@ -137,8 +198,10 @@ So the site is set up for one thing: **the Mind Palace reading session.** In `da
   just tells people to switch back to the survey tab. (Put an `https://` address here and the closed screen
   gets an *Open the survey* button; that reopens the survey rather than returning to the open one.)
 
-And **the deployed site is the study only**: every address opens the study sign-in, and there is no start
-page, Demo or Explore (they are still there when you run the app yourself).
+The study has its own address, `/?study`; the start page does not link to it. (While the study was running,
+every address of the deployed site opened the study. Now the plain address opens Experiment, so a survey that
+sends people here must link to `/?study`.) Experiment shows the study's article, so do not give the plain
+address to people who still have to take part.
 
 What a participant goes through:
 
@@ -221,9 +284,8 @@ What keeps the two conditions comparable:
 - **Same text.** Both conditions are built from the same pre-built palace file
   (`data/palaces/chasse-galerie.json`). The control page shows exactly the palace's text (no images in
   either condition). All 8 quiz answers are present.
-- **Same suggestions and setting for everyone.** Nothing is generated per participant. The palace file
-  holds five hand-made objects for each stop (see "Study objects" above) and is set to the Grand Library
-  (see "Study setting" above). Don't run `npm run build-palace -- "Chasse-galerie"` on it: that would
+- **Same suggestions and room for everyone.** Nothing is generated per participant. The palace file
+  holds five hand-made objects for each stop (see "Study objects" above). Don't run `npm run build-palace -- "Chasse-galerie"` on it: that would
   replace them with Claude's picks from the kit. Don't change the file once the study has started.
 - **Same quiz, no extra practice.** Both conditions get the same memory quiz after the reading. The
   palace's own self-recall test is hidden in study mode (it would be extra retrieval practice the control
@@ -241,24 +303,31 @@ files as personal data: keep them out of the repo and share them only within the
 The familiarity rating and the follow-up questions stay outside the app (e.g. a form). Don't change the
 questions in `lib/study-quiz.js` once the study has started.
 
-## Where Claude runs
+## Sign-in for Explore
 
-Asking Claude about a new article spends API credit, and the site has no sign-in for it. So Claude is
-only used where you run the app yourself:
+Asking Claude about a new article spends API credit, so the server only does it for someone who signed in.
+There is one shared account, set with two environment variables:
 
-- **On your own computer** (`npm run dev` with `ANTHROPIC_API_KEY` in `.env`): Explore mode asks Claude
-  for the setting and objects of any article. Without a key it matches them by keywords instead.
-- **On the deployed site**: Claude is switched off, whether or not a key is set there: `api/suggest.js`
-  refuses every request when it runs on Vercel. The deployed site is the study only, which uses a palace
-  that was built ahead of time, so nothing is missing.
+- `EXPLORE_USER` and `EXPLORE_PASSWORD`, in `.env` on your own computer and in the Vercel project's
+  settings for the site. This repository is public, so never write them in a file that is committed.
+- On the deployed site Explore is hidden until both of them and `ANTHROPIC_API_KEY` are set. On your own
+  computer it is open when they are not set.
 
-To add a ready-made article, build it locally with `npm run build-palace` and push the new file.
+The check happens on the server (`lib/access.js`, `api/login.js`, `api/suggest.js`): hiding the form in the
+browser would not protect the key. A sign-in lasts 7 days. Changing the password signs everybody out.
+
+There is no limit on how many palaces a signed-in person can build. Set a monthly spend limit in the
+Anthropic Console as a backstop.
 
 ## Deploy (Vercel)
 
-The repo deploys as-is: static files plus the `api/suggest.js` and `api/study.js` functions. For the
-study, set `MONGODB_URI` and `STUDY_ADMIN_KEY` in the Vercel project's environment variables. Do not add
-`ANTHROPIC_API_KEY` there: the deployed site never uses it.
+The repo deploys as-is: static files plus the functions in `api/`. Set these in the Vercel project's
+environment variables, then redeploy (a change only reaches new deployments):
+
+| Variable | For |
+|---|---|
+| `ANTHROPIC_API_KEY`, `EXPLORE_USER`, `EXPLORE_PASSWORD` | Explore |
+| `MONGODB_URI`, `STUDY_ADMIN_KEY` | the study |
 
 `vercel.json` makes sure the study function can read `data/`, and redirects requests for `lib/` and
 `scripts/` so the quiz questions cannot be opened as a file. After deploying, check that

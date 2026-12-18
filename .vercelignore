@@ -1,0 +1,15 @@
+# Not uploaded to the site. (With this file present the Vercel CLI no longer reads
+# .gitignore, so the private files are listed here as well.)
+node_modules
+.env
+.env.*
+.vercel
+.git
+.claude
+study-data
+
+# The site offers Chasse-galerie only. The other ready-made palaces stay in the project.
+data/palaces/*
+!data/palaces/index.json
+!data/palaces/chasse-galerie.json
+data/sample-honey-bee.json

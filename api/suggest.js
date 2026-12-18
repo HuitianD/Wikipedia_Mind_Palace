@@ -1,32 +1,37 @@
 // Vercel serverless function: /api/suggest
-//   GET   → { explore, claude, studyOnly }: whether this server builds palaces for new articles
-//           (Explore mode), whether Claude makes the suggestions for them, and whether the
-//           site is the study and nothing else.
-//   POST  Body: { title, chunks: [{ heading, text }] } → Claude's theme + object suggestions.
+//   GET   → { explore, claude, signIn, signedIn, deployed }: whether this server offers
+//           Explore mode, whether Claude makes the suggestions, whether Explore needs a
+//           sign-in and whether this visitor has one.
+//   POST  Body: { title, chunks: [{ heading, text }] } → Claude's object suggestions.
 //
-// Claude costs money and this endpoint has no sign-in, so it only answers when the app
-// runs on your own computer (`npm run dev`, with ANTHROPIC_API_KEY in .env). On the
-// deployed site it is always switched off, whether or not a key is set there: the Demo
-// and the study only use palaces that were built ahead of time.
-//
-// The deployed site is also the study only: it opens on the study sign-in, with no start
-// page, no Demo and no Explore. Those stay available when you run the app yourself.
+// Claude costs money, so POST is refused without a sign-in (api/login.js, lib/access.js).
+// The deployed site offers Explore only when the sign-in and ANTHROPIC_API_KEY are both set
+// there. The Experiment mode never comes here.
 import { readInput, suggestWithClaude, describeError } from '../lib/palace-ai.js';
+import { savedObjects } from '../lib/object-store.js';
+import { DEPLOYED, mayUseClaude, signedIn, signInConfigured, signInRequired } from '../lib/access.js';
 
-const PUBLIC_SITE = !!process.env.VERCEL; // set by Vercel on every deployment
 const hasKey = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method === 'GET') return res.status(200).json({ explore: !PUBLIC_SITE, claude: !PUBLIC_SITE && hasKey(), studyOnly: PUBLIC_SITE });
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      explore: !DEPLOYED || (signInConfigured() && hasKey()),
+      claude: hasKey(),
+      signIn: signInRequired(),
+      signedIn: signedIn(req),
+      deployed: DEPLOYED,
+    });
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Use POST.' });
   }
-  if (PUBLIC_SITE) return res.status(403).json({ error: 'Claude is switched off on this site.' });
+  if (!mayUseClaude(req)) return res.status(401).json({ error: 'Please sign in to use Explore.' });
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
-    const out = await suggestWithClaude(readInput(body));
+    const out = await suggestWithClaude(readInput(body), { saved: await savedObjects() });
     return res.status(200).json(out);
   } catch (err) {
     const { status, error } = describeError(err);

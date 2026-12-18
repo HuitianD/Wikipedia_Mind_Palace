@@ -17,14 +17,20 @@
 
   <section id="landing" hidden>
     <div class="board">
-      <nav class="modes" aria-label="Mode">
-        <a id="mode-demo" href="./" title="Try the ready-made palaces">Demo</a>
-        <a id="mode-explore" href="?explore" title="Build a palace for any Wikipedia article, with Claude" hidden>Explore</a>
-        <a href="?study" title="Timed session for the user study: sign in, read for 15 minutes, take the quiz">Study session</a>
-      </nav>
       <div class="eyebrow">Wikipedia Mind Palace</div>
       <h1>Walk through what you read.</h1>
-      <p class="lead" id="landing-lead">Turn a Wikipedia article into a room. Each section becomes an object you choose, placed along a path. Retrace the path later to remember it.</p>
+      <p class="lead">A Wikipedia article becomes a room. You pick one object for each part of the text, and the objects help you remember it later.</p>
+      <nav class="mode-cards" aria-label="Choose a mode">
+        <a id="mode-experiment" href="./"><b>Experiment</b>
+          <span>See how our user study worked. Go through the same reading session as our participants: one article, 15 minutes.</span></a>
+        <a id="mode-explore" href="?explore" hidden><b>Explore</b>
+          <span>Try the tool on any Wikipedia article. Claude suggests the objects. No time limit, and not part of the study.</span></a>
+      </nav>
+      <form id="explore-signin" class="setup" hidden>
+        <label>User ID <input name="user" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <div class="actions"><button type="submit" class="primary">Sign in</button></div>
+      </form>
       <form id="search-form" autocomplete="off" hidden>
         <label for="q">Enter or search for an article</label>
         <div class="search">
@@ -34,12 +40,12 @@
         <ul id="suggestions" hidden></ul>
       </form>
       <p id="explore-note" hidden></p>
-      <div id="ready" hidden>
-        <div class="ready-label"><span id="ready-title">Ready-made palaces</span> <span>open instantly</span></div>
-        <div id="ready-list"></div>
+      <p id="signed-in" hidden>You are signed in. <button type="button" class="link" id="sign-out">Sign out</button></p>
+      <div id="experiment" hidden>
+        <p>You will see the instructions first. The timer starts only when you press <b>Start reading</b>. No sign-in, and nothing you do is recorded.</p>
+        <button id="start-experiment" type="button" class="primary">Start the experiment</button>
       </div>
       <div class="alt">
-        <button id="resume" type="button" hidden>Resume</button>
         <button id="open-file" type="button" hidden>Open a palace file</button>
       </div>
       <p id="landing-error" class="error" hidden></p>

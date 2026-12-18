@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { OBJECTS, OBJECT_BY_ID } from './catalog.js';
 import { studyBuilders } from './study-objects.js';
+import { drawingOf } from './drawn.js';
 
 export { OBJECTS, OBJECT_BY_ID };
 
@@ -1085,9 +1086,81 @@ const BUILDERS = {
 // the objects made for the study article (study-objects.js), built from the same blocks
 Object.assign(BUILDERS, studyBuilders({ mesh, box, cyl, tube, sph, ball, cone, tor, oct, dod, glow, metal, gold, glass, PI, rng, G, at, plinth, table, pole }));
 
+// ---- objects drawn by Claude (drawn.js): a list of shapes instead of a builder ----------
+
+const FINISH = { matte: {}, shiny: { roughness: 0.25 }, metal, glass: { ...glass, opacity: 0.45 }, glow: null };
+
+/** A bent rod that gets thinner (or thicker) from its first to its last point, with round ends. */
+function bentTube(points, from, to) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const steps = Math.min(48, points.length * 6);
+  const geo = new THREE.TubeGeometry(curve, steps, 1, 8);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= steps; i++) {
+    const centre = curve.getPointAt(i / steps);
+    const r = from + (to - from) * (i / steps);
+    for (let j = 0; j <= 8; j++) {
+      const n = i * 9 + j;
+      v.fromBufferAttribute(pos, n).sub(centre).multiplyScalar(r).add(centre);
+      pos.setXYZ(n, v.x, v.y, v.z);
+    }
+  }
+  return geo;
+}
+
+function drawnPart(p) {
+  const o = { ...(FINISH[p.finish] || glow(p.color, 0.9)), r: p.turn.map((d) => (d * PI) / 180) };
+  const [a, b, c] = p.size;
+  const smooth = { flatShading: false, ...o };
+  const both = { side: THREE.DoubleSide };
+  switch (p.shape) {
+    case 'box': return box(a, b, c, p.color, ...p.at, o);
+    case 'ball': return mesh(new THREE.SphereGeometry(0.5, 20, 14), p.color, ...p.at, { ...smooth, s: [a, b, c] });
+    case 'cylinder': return mesh(new THREE.CylinderGeometry(a, b, c, 20), p.color, ...p.at, o);
+    case 'ring': return mesh(new THREE.TorusGeometry(a, b, 8, 32, ((c || 360) * PI) / 180), p.color, ...p.at, smooth);
+    case 'lathe': return mesh(new THREE.LatheGeometry(p.points.map(([x, y]) => new THREE.Vector2(Math.abs(x), y)), 24), p.color, ...p.at, { ...smooth, ...both });
+    case 'plate': {
+      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(p.points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: a, bevelEnabled: false });
+      geo.translate(0, 0, -a / 2);
+      return mesh(geo, p.color, ...p.at, { ...o, ...both });
+    }
+    default: { // tube: its ends are closed with small balls, placed in the tube's own space
+      const to = p.size.length > 1 ? Math.max(b, 0.004) : a;
+      const rod = mesh(bentTube(p.points, a, to), p.color, ...p.at, smooth);
+      for (const [q, r] of [[p.points[0], a], [p.points.at(-1), to]]) rod.add(mesh(new THREE.SphereGeometry(r, 8, 6), p.color, ...q, smooth));
+      for (const end of rod.children) end.rotation.set(0, 0, 0);
+      return rod;
+    }
+  }
+}
+
+function buildDrawing(d) {
+  const shapes = new THREE.Group();
+  for (const p of d.parts) {
+    for (let i = 0; i < p.around; i++) {
+      for (const side of p.mirror ? [1, -1] : [1]) {
+        const holder = G(drawnPart(p));
+        holder.scale.x = side;
+        const turned = G(holder);
+        turned.rotation.y = (i / p.around) * PI * 2;
+        shapes.add(turned);
+      }
+    }
+  }
+  // whatever size it was drawn at: standing on the floor, centred, as large as the kit's objects
+  const b = new THREE.Box3().setFromObject(shapes, true);
+  const size = b.getSize(new THREE.Vector3());
+  const k = Math.min(1.5 / size.y, 1.5 / Math.max(size.x, size.z));
+  shapes.scale.setScalar(k);
+  shapes.position.set((-k * (b.min.x + b.max.x)) / 2, -k * b.min.y, (-k * (b.min.z + b.max.z)) / 2);
+  return G(shapes);
+}
+
 export function buildObject(id) {
+  const drawing = drawingOf(id);
   const build = BUILDERS[id] || BUILDERS.tree;
-  const g = build();
+  const g = drawing ? buildDrawing(drawing) : build();
   g.traverse((o) => {
     if (o.isMesh) o.userData.baseEmissive = o.material.emissive.clone();
   });

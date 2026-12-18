@@ -1,10 +1,10 @@
 // Offline build script (proposal: "a build script we run offline to turn a
 // Wikipedia article into a palace file"). Fetches the article, chunks it, asks
-// Claude for the theme and object suggestions once, and writes
+// Claude for the object suggestions once, and writes
 // data/palaces/<slug>.json. Everyone who opens that article then gets exactly the
-// same chunks, setting and suggestions, with no waiting for Claude.
+// same chunks and suggestions, with no waiting for Claude.
 //
-// Every file in data/palaces/ is listed in data/palaces/index.json, which the app
+// The files named in READY below are listed in data/palaces/index.json, which the app
 // reads: an article listed there opens ready-made (see js/main.js).
 //
 //   npm run build-palace -- "Chasse-galerie"               study article: complete text, nothing trimmed
@@ -20,8 +20,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchArticle, chunkArticle } from '../js/wiki.js';
-import { pickTheme, suggestObjects, explain } from '../js/mapper.js';
+import { suggestObjects, explain } from '../js/mapper.js';
 import { suggestWithClaude, describeError } from '../lib/palace-ai.js';
+import { drawWithClaude } from '../lib/draw-ai.js';
+import { savedObjects, saveObject } from '../lib/object-store.js';
+import { addDrawing, drawnId, fewAtATime } from '../js/drawn.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -32,18 +35,17 @@ const keywordsOnly = args.includes('--keywords');
 const explore = args.includes('--explore');
 const dir = path.join(root, 'data', 'palaces');
 
-/** List every palace file so the app knows which articles are ready-made. */
+// The palaces the site offers. The other files in data/palaces/ stay in the project but are
+// not listed, and .vercelignore keeps them off the site: to add one, change both places.
+const READY = ['chasse-galerie.json'];
+
+/** List these palaces so the app knows which articles are ready-made. */
 async function writeIndex() {
-  const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'index.json').sort();
-  // The study's article (data/study.json) is not offered as a ready-made palace:
-  // participants must not be able to read it in the Demo before or between their sessions.
-  const study = JSON.parse(await fs.readFile(path.join(root, 'data/study.json'), 'utf8').catch(() => '{}'));
-  const studyFiles = new Set((study.articles || []).map((a) => a.palace));
+  const files = (await fs.readdir(dir)).filter((f) => READY.includes(f)).sort();
   const list = [];
   for (const f of files) {
-    if (studyFiles.has(`data/palaces/${f}`)) continue;
     const p = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8'));
-    list.push({ title: p.title, file: `data/palaces/${f}`, theme: p.theme, stops: p.chunks.length });
+    list.push({ title: p.title, file: `data/palaces/${f}`, stops: p.chunks.length });
   }
   list.sort((a, b) => a.title.localeCompare(b.title));
   await fs.writeFile(path.join(dir, 'index.json'), `${JSON.stringify(list, null, 2)}\n`);
@@ -70,13 +72,11 @@ if (!args.includes('--force') && await fs.access(out).then(() => true, () => fal
 const chunks = chunkArticle(article.extract, explore ? {} : { complete: true });
 console.log(`${article.title}: ${chunks.length} stops (${explore ? 'trimmed for Explore mode' : 'complete text'})`);
 
-let theme;
-let themeReason = null;
 let suggestedBy;
 let perChunk;
+let objects = [];
 if (keywordsOnly) {
-  theme = pickTheme(chunks);
-  suggestedBy = { source: 'keywords', at: new Date().toISOString() };
+  suggestedBy = { source: 'keywords', read: 'short', at: new Date().toISOString() };
   const used = new Set();
   perChunk = chunks.map((c) => {
     const s = suggestObjects(c, used);
@@ -85,15 +85,31 @@ if (keywordsOnly) {
   });
 } else {
   try {
+    const saved = await savedObjects();
     const out = await suggestWithClaude({
       title: article.title,
-      chunks: chunks.map((c) => ({ heading: c.heading, text: c.parts.map((p) => `${p.heading}\n${p.full}`).join('\n\n') })),
-    });
-    theme = out.theme;
-    themeReason = out.themeReason;
-    suggestedBy = { source: 'claude', model: out.model, at: new Date().toISOString() };
+      chunks: chunks.map((c) => ({ heading: c.heading, text: c.parts.map((p) => `${p.heading}\n${p.text}`).join('\n\n') })),
+    }, { saved });
+    suggestedBy = { source: 'claude', model: out.model, read: 'short', at: new Date().toISOString() };
     perChunk = out.chunks.map((c) => c.suggestions);
-    console.log(`Claude (${out.model}) picked theme "${theme}": ${themeReason}`);
+    // draw what the kit does not have; where that fails, the stand-in stays
+    objects = out.objects;
+    await fewAtATime(perChunk.flat().filter((s) => s.draw), 4, async (s) => {
+      try {
+        let object = saved.get(drawnId(s.draw.name));
+        if (!object) {
+          ({ object } = await drawWithClaude({ title: article.title, ...s.draw, detail: s.why }));
+          await saveObject(object);
+        }
+        addDrawing(object);
+        if (!objects.some((o) => o.id === object.id)) objects.push(object);
+        saved.set(object.id, object);
+        s.id = object.id;
+      } catch (err) { console.error(`not drawn: ${s.draw.name} (${err.message})`); }
+      delete s.draw;
+    });
+    perChunk = perChunk.map((list) => list.filter((s) => s.id));
+    console.log(`Claude (${out.model}) suggested the objects`);
     console.log(`tokens: ${out.usage.input_tokens} in / ${out.usage.output_tokens} out`);
   } catch (err) {
     console.error(`Claude call failed: ${describeError(err).error}`);
@@ -109,11 +125,11 @@ const palace = {
   url: article.url,
   retrieved: article.retrieved || new Date().toISOString().slice(0, 10),
   license: 'Article text from Wikipedia, CC BY-SA 4.0',
-  theme,
-  themeReason,
+  theme: 'library',
   suggestedBy,
   createdAt: new Date().toISOString(),
   chunks: chunks.map((c, i) => ({ ...c, suggestions: perChunk[i], objectId: null })),
+  objects,
   recallSessions: [],
 };
 

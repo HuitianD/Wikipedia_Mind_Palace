@@ -1,4 +1,4 @@
-// The fixed object kit and room themes, as plain data (no three.js), so both the
+// The fixed object kit and the room, as plain data (no three.js), so both the
 // browser and the Claude proxy (api/suggest.js) can use them.
 //   desc     – what the object can stand for; Claude reads this to pick objects
 //   keywords – word stems for the offline keyword fallback (mapper.js)
@@ -187,11 +187,18 @@ export const STUDY_OBJECTS = [
 
 export const OBJECT_BY_ID = Object.fromEntries([...OBJECTS, ...STUDY_OBJECTS].map((o) => [o.id, o]));
 
-// Palace settings. The architecture for each id is built in settings.js; this is
-// the plain-data side: the name shown in the UI, the description Claude reads when
-// it picks a setting, keywords for the offline fallback, and UI colours.
-// Every article must land in one of these, so the descriptions are broad.
-export const THEMES = {
+// The room. Every palace stands in the Grand Library, whatever the article is about: a
+// neutral place, so that the objects are the only thing that changes with the text.
+// The architecture is built in settings.js.
+export const ROOM = {
+  id: 'library',
+  name: 'Grand Library',
+  accent: '#f2c27a',
+  bg: '#1a120b',
+};
+
+// Other rooms that settings.js can still build. They are hidden: nothing offers or opens them.
+export const HIDDEN_ROOMS = {
   observatory: {
     id: 'observatory',
     name: 'Observatory',
@@ -201,30 +208,15 @@ export const THEMES = {
     accent: '#9db8ff',
     bg: '#04060d',
   },
-  library: {
-    id: 'library',
-    name: 'Grand Library',
-    route: 'a U past the book alcoves to the great window and back',
-    desc: 'a two-storey library hall with walls of books, reading tables and warm lamps; for literature, stories, legends and folklore, biography, philosophy, language, religion and ideas',
-    keywords: ['literature', 'language', 'philosoph', 'book', 'writ', 'poet', 'novel', 'author', 'legend', 'tale', 'folk', 'myth', 'story', 'religio', 'biograph', 'born', 'educat'],
-    accent: '#f2c27a',
-    bg: '#1a120b',
-  },
   museum: {
     id: 'museum',
     name: 'Museum Gallery',
-    route: 'a weave from wall to wall down the gallery',
+    route: 'down the left wall to the statue and back along the right wall',
     desc: 'a bright marble gallery with columns, a skylight and exhibits in arched niches; for history, empires and wars, art, archaeology, culture, geography, nature and society',
     keywords: ['art', 'culture', 'ancient', 'empire', 'king', 'war', 'dynasty', 'century', 'histor', 'paint', 'museum', 'archaeolog', 'species', 'animal', 'plant', 'country', 'politic', 'econom'],
     accent: '#a8843c',
     bg: '#cfcac0',
   },
-};
-
-// A setting made for the study article (built in settings.js as `camp`). Like the study
-// objects it is not offered anywhere else: Claude and the keyword matcher only choose
-// from THEMES, and the Setting menu lists it only for a palace that already uses it.
-export const STUDY_THEMES = {
   camp: {
     id: 'camp',
     name: 'Timber Camp',
@@ -235,5 +227,3 @@ export const STUDY_THEMES = {
     bg: '#0f1a33',
   },
 };
-
-export const THEME_BY_ID = { ...THEMES, ...STUDY_THEMES };
