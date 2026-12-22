@@ -1,6 +1,6 @@
 # Wikipedia Mind Palace
 
-CS 1377 final project by Jasmine Liu, Steven Ding and Mateo Campoverde-Fordon.
+CSCI 1377 final project by Jasmine Liu, Steven Ding and Mateo Campoverde-Fordon.
 
 Wikipedia Mind Palace turns a Wikipedia article into a 3D room. You pick one object for each part of the text,
 and the objects help you remember it later.
